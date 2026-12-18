@@ -58,6 +58,9 @@ struct DayView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .containerBackground(for: .widget) { Color.clear }
+        case .accessoryInline:
+            Text(entry.date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()))
+                .containerBackground(for: .widget) { Color.clear }
         default:
             VStack(alignment: .leading, spacing: 0) {
                 Text(weekday.uppercased())
@@ -86,7 +89,7 @@ struct DateWidget: Widget {
         }
         .configurationDisplayName("Today")
         .description("Today's weekday and date.")
-        .supportedFamilies([.systemSmall, .accessoryCircular, .accessoryRectangular])
+        .supportedFamilies([.systemSmall, .accessoryCircular, .accessoryRectangular, .accessoryInline])
     }
 }
 
