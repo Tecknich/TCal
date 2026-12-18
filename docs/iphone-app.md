@@ -4,21 +4,40 @@ The iPhone app is the same web app (`web/`) bundled into a thin native shell
 made with [Capacitor](https://capacitorjs.com). The Xcode project is in `ios/`.
 What the shell adds over the website:
 
-- **Its own sign-in.** The bundled page runs from `capacitor://localhost`, not
-  from the server's address, so it can't use the browser's cookie. On first
-  launch it asks for the server address (for example
-  `https://calendar.example.com`), then signs in with the password (and the
-  authenticator or recovery code, if two-step sign-in is on). The server gives
-  it a device token, which the app keeps in the iOS Keychain. The phone then
-  shows up under Settings > API tokens, where you can revoke it. Signing out in
-  the app revokes it too. Passkeys are not available inside the app: they
-  belong to the server's web address. Add them from a browser.
+- **Works on its own, no server needed.** On first launch the app asks
+  whether to keep the calendar on the iPhone or connect to a server. On the
+  iPhone, the server's own calendar code (`server/src/core`) runs inside the
+  app against a SQLite database (sql.js, kept in the app's storage), so
+  everything works the same, with no account and no network.
+- **Or synced with your server, and still offline.** Connected to a server,
+  the app keeps its own copy of the calendar and syncs it with the server both
+  ways (`POST /api/v1/sync`): on launch, when it comes back to the foreground
+  or back online, a moment after every change, and every minute while it's
+  open. Edits made offline are sent later. When the same event or birthday
+  was changed on the phone and elsewhere, the later change wins; the other
+  version stays in History, where it can be restored. Settings > Server shows
+  when it last synced. **Disconnect** keeps the calendar on the phone.
+- **Bringing a phone calendar to a server.** Connecting a phone that already
+  has a calendar lists its calendars: each one can be added to the server as
+  a new calendar, merged into a server calendar, or left out. Birthdays the
+  server already has (same name and date) aren't added twice.
+- **Signing in.** The bundled page runs from `capacitor://localhost`, not
+  from the server's address, so it can't use the browser's cookie. The easy
+  way is pairing: in a browser, open Settings > iPhone app > **Add an iPhone**
+  and point the iPhone's Camera at the QR code (it opens
+  `tcal://pair?server=…&code=…` in the app), or type the server address and
+  the code in the app. A code works once, for 10 minutes. The app can also
+  sign in with the password (and the authenticator or recovery code, if
+  two-step sign-in is on). Either way the server gives the phone a device
+  token, which the app keeps in the iOS Keychain. The phone then shows up
+  under Settings > API tokens, where you can revoke it; the app then keeps
+  working offline and offers to sign in again. Passkeys are not available
+  inside the app: they belong to the server's web address.
 - **Reminders as notifications.** On launch, whenever the app comes back to
-  the foreground, after every change, and when changes from elsewhere (another
-  device, Claude) arrive, the app fetches the next reminders from the server
-  and schedules up to 60 of them as local notifications (iOS allows 64 per
-  app). Reminders added elsewhere while the app hasn't been opened for a long
-  time can be missed; open the app now and then.
+  the foreground, after every change, and when synced changes arrive, the app
+  schedules the next reminders (up to 60; iOS allows 64 per app) as local
+  notifications. Reminders far ahead are scheduled as earlier ones pass, so
+  open the app now and then.
 
 Everything else (calendar, birthdays, settings) is the web app. Export to
 `.ics` is only offered in a browser.
@@ -71,8 +90,8 @@ your own free Apple ID, and refreshes them before the 7-day signing expires.
 1. Get `ios/build/Calendar.ipa` onto the iPhone: AirDrop it, or save it to
    iCloud Drive and find it in the Files app.
 2. In SideStore, go to **My Apps**, tap **+**, and pick `Calendar.ipa`.
-3. Open **Calendar**, enter the server address, sign in, and allow
-   notifications when asked.
+3. Open **Calendar**, choose **Use on this iPhone** or connect to your
+   server, and allow notifications when asked.
 
 SideStore refreshes the app in the background (its own setting); if it
 lapses, open SideStore and tap **Refresh**. A free Apple ID allows three
@@ -93,8 +112,15 @@ are kept.
   plugin settings. The native plugins are `@capacitor/local-notifications`,
   `@capacitor/app` (foreground events) and `capacitor-secure-storage-plugin`
   (Keychain).
-- `web/src/native.ts` is the shell's side of the web app: server address,
-  token, and notification scheduling. Elsewhere `isNative` hides what doesn't
-  work in the app (passkeys, the .ics download link).
-- The server already allows `capacitor://localhost` through CORS and returns a
-  device token for `POST /api/v1/auth/login` with `"mode": "token"`.
+- `web/src/native.ts` is the shell's side of the web app: mode (on the phone,
+  or synced), server address, token, pairing links and notification
+  scheduling. `web/src/local/backend.ts` answers the app's `/api/v1` requests
+  on the phone (`server/src/core/dataApi.ts`), and `web/src/local/sync.ts`
+  runs the sync (`server/src/core/sync.ts`). Elsewhere `isNative` hides what
+  doesn't work in the app (passkeys, the .ics download link).
+- To try the phone app in a desktop browser, run the dev server
+  (`npm run dev` in `web/`), then in the browser console run
+  `localStorage.setItem("tcal.mode", "local")` and reload.
+- The server allows `capacitor://localhost` through CORS, returns a device
+  token for `POST /api/v1/auth/login` with `"mode": "token"` or for a pairing
+  code (`POST /api/v1/auth/pair`), and syncs at `POST /api/v1/sync`.

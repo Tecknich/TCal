@@ -1,7 +1,8 @@
 import { type Static, type TSchema, Type } from "@sinclair/typebox";
 export type { Static };
 
-const Nullable = <T extends TSchema>(t: T) => Type.Union([t, Type.Null()]);
+// Null first: with coerceTypes, ajv would otherwise turn null into 0 or "" for the first branch.
+const Nullable = <T extends TSchema>(t: T) => Type.Union([Type.Null(), t]);
 
 export const ErrorBody = Type.Object(
   { error: Type.Object({ code: Type.String(), message: Type.String() }) },

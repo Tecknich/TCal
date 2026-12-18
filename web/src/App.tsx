@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { type Calendar, configureApi, get, post, setUnauthorizedHandler } from "./api";
-import { Login, ServerLine, ServerSetup, Setup } from "./Auth";
+import { Login, Setup } from "./Auth";
+import { ConnectServer, Welcome } from "./Connect";
 import { BirthdayDialog, BirthdaysPage } from "./Birthdays";
 import { CalendarPage } from "./CalendarPage";
-import { isNative, onResume, saveToken, serverUrl, syncReminders } from "./native";
+import { type PairingLink, appMode, isNative, onPairing, onResume, saveToken, syncNow, syncReminders, takePairing } from "./native";
 import { SettingsPage } from "./Settings";
 import { ToastProvider, errText } from "./ui";
 
@@ -13,7 +14,7 @@ const tabFromHash = (): Tab => {
   return h === "birthdays" || h === "settings" ? h : "calendar";
 };
 
-type Status = "loading" | "server" | "setup" | "login" | "in" | { error: string };
+type Status = "loading" | "welcome" | "connect" | "reauth" | "setup" | "login" | "in" | { error: string } | { pairing: PairingLink };
 
 export function App() {
   return (
@@ -27,7 +28,10 @@ function Root() {
   const [status, setStatus] = useState<Status>("loading");
 
   const check = useCallback(async () => {
-    if (isNative && !serverUrl()) return setStatus("server");
+    // Opened from the pairing QR code (made in Settings on the web).
+    const pairing = takePairing();
+    if (pairing) return setStatus({ pairing });
+    if (isNative && appMode() === null) return setStatus("welcome");
     try {
       const s = await get<{ setupRequired: boolean; authenticated: boolean }>("/auth/status");
       setStatus(s.setupRequired ? "setup" : s.authenticated ? "in" : "login");
@@ -39,6 +43,7 @@ function Root() {
   useEffect(() => {
     setUnauthorizedHandler(() => setStatus((s) => (s === "in" ? "login" : s)));
     void check();
+    return onPairing(() => void check());
   }, [check]);
 
   // Signing in to approve a connection (e.g. Claude): go back to the approval page afterwards.
@@ -49,6 +54,8 @@ function Root() {
   }, [status]);
 
   if (status === "loading") return <div className="splash" aria-busy="true" />;
+  if (typeof status === "object" && "pairing" in status)
+    return <ConnectServer key={status.pairing.code} pairing={status.pairing} onDone={() => void check()} onCancel={() => void check()} />;
   if (typeof status === "object")
     return (
       <main className="auth">
@@ -58,17 +65,18 @@ function Root() {
           <button className="btn primary" onClick={() => void check()}>
             Try again
           </button>
-          {isNative && <ServerLine />}
         </div>
       </main>
     );
-  if (status === "server") return <ServerSetup onDone={() => void check()} />;
+  if (status === "welcome") return <Welcome onLocal={() => void check()} onServer={() => setStatus("connect")} />;
+  if (status === "connect" || status === "reauth")
+    return <ConnectServer reauth={status === "reauth"} onDone={() => void check()} onCancel={() => void check()} />;
   if (status === "setup") return <Setup onDone={() => setStatus("in")} />;
   if (status === "login") return <Login onDone={() => setStatus("in")} />;
-  return <Main onSignOut={() => setStatus("login")} />;
+  return <Main onSignOut={() => setStatus("login")} onConnect={() => setStatus("connect")} onReauth={() => setStatus("reauth")} />;
 }
 
-function Main({ onSignOut }: { onSignOut: () => void }) {
+function Main({ onSignOut, onConnect, onReauth }: { onSignOut: () => void; onConnect: () => void; onReauth: () => void }) {
   const [tab, setTab] = useState<Tab>(tabFromHash);
   const [calendars, setCalendars] = useState<Calendar[] | null>(null);
   const [zone, setZone] = useState<string | null>(null);
@@ -86,17 +94,38 @@ function Main({ onSignOut }: { onSignOut: () => void }) {
     void loadZone();
   }, [loadCalendars, loadZone]);
 
-  // iPhone app: keep the phone's reminder notifications in step with the server.
+  // iPhone app: send changes to the server soon after they're made, show
+  // changes that come from the server, and keep the phone's reminder
+  // notifications in step with the calendar.
   useEffect(() => {
-    if (!isNative) return;
-    configureApi({ afterWrite: () => void syncReminders() });
+    if (appMode() === null) return;
+    configureApi({
+      afterWrite: () => {
+        void syncReminders();
+        void syncNow();
+      },
+    });
     void syncReminders();
     const off = onResume(() => void syncReminders());
+    let offSync = () => {};
+    let stop = false;
+    if (appMode() === "sync")
+      void import("./local/sync").then((m) => {
+        if (stop) return;
+        offSync = m.onSyncedChanges(() => {
+          void loadCalendars();
+          void loadZone();
+          bump();
+          void syncReminders();
+        });
+      });
     return () => {
+      stop = true;
       off();
+      offSync();
       configureApi({ afterWrite: () => {} });
     };
-  }, []);
+  }, [bump, loadCalendars, loadZone]);
 
   useEffect(() => {
     const on = () => {
@@ -113,7 +142,12 @@ function Main({ onSignOut }: { onSignOut: () => void }) {
     const poll = async () => {
       if (document.hidden) return;
       try {
-        const r = await get<{ cursor: number; events: string[]; birthdays: string[]; calendars: string[] }>(`/changes?since=${cursor.current ?? 0}`);
+        const r = await get<{
+          cursor: number;
+          events: string[];
+          birthdays: string[];
+          calendars: string[];
+        }>(`/changes?since=${cursor.current ?? 0}`);
         const first = cursor.current === null;
         cursor.current = r.cursor;
         if (stop || first) return;
@@ -198,6 +232,8 @@ function Main({ onSignOut }: { onSignOut: () => void }) {
               bump();
             }}
             onSignOut={() => void signOut()}
+            onConnect={onConnect}
+            onReauth={onReauth}
             onDataChanged={bump}
           />
         )}

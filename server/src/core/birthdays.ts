@@ -1,6 +1,5 @@
-import { randomUUID } from "node:crypto";
 import { DateTime } from "luxon";
-import type { DB } from "../db.js";
+import type { DB } from "./sql.js";
 import { BIRTHDAYS_CALENDAR_ID } from "./calendars.js";
 import { badRequest, notFound } from "./errors.js";
 import { defaultZone, getSetting } from "./settings.js";
@@ -136,7 +135,7 @@ export function getBirthday(db: DB, id: string): Birthday {
 export function createBirthday(c: Change, db: DB, input: BirthdayInput): Birthday {
   const t = nowIso();
   const r: BirthdayRow = {
-    id: randomUUID(),
+    id: crypto.randomUUID(),
     name: (input.name ?? "").trim(),
     month: input.month as number,
     day: input.day as number,

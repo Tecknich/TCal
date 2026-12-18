@@ -20,7 +20,9 @@ export function setUnauthorizedHandler(fn: () => void) {
 }
 
 /** Where requests go and how they sign in: "" and no token means this site, with its cookie. */
-const conn: { base: string; token: string | null; onTokenRejected: () => void; afterWrite: () => void } = {
+const conn: { local: boolean; base: string; token: string | null; onTokenRejected: () => void; afterWrite: () => void } = {
+  /** Standalone iPhone app: requests are answered on the phone (local/backend.ts). */
+  local: false,
   base: "",
   token: null,
   onTokenRejected: () => {},
@@ -34,6 +36,11 @@ export const apiUrl = (path: string) => `${conn.base}/api/v1${path}`;
 let writeTimer: ReturnType<typeof setTimeout> | undefined;
 
 export async function api<T>(method: string, path: string, body?: unknown, opts: { quiet401?: boolean } = {}): Promise<T> {
+  if (conn.local) {
+    const { localRequest } = await import("./local/backend");
+    const r = await localRequest(method, `/api/v1${path}`, body);
+    return finish<T>(method, r.status, r.data, opts);
+  }
   const headers: Record<string, string> = {};
   if (body !== undefined) headers["content-type"] = typeof body === "string" ? "text/calendar" : "application/json";
   if (conn.token) headers.authorization = `Bearer ${conn.token}`;
@@ -50,12 +57,16 @@ export async function api<T>(method: string, path: string, body?: unknown, opts:
   } catch {
     data = text;
   }
-  if (!res.ok) {
+  return finish<T>(method, res.status, data, opts);
+}
+
+function finish<T>(method: string, status: number, data: unknown, opts: { quiet401?: boolean }): T {
+  if (status < 200 || status >= 300) {
     const err = (data as { error?: { code: string; message: string } } | null)?.error;
-    if (res.status === 401 && conn.token) conn.onTokenRejected();
-    if (res.status === 401 && !opts.quiet401) onUnauthorized();
-    if (res.status === 429) throw new ApiError(429, "rate_limited", "Too many tries. Wait a few minutes and try again.");
-    throw new ApiError(res.status, err?.code ?? "error", err?.message ?? `request failed (${res.status})`);
+    if (status === 401 && conn.token) conn.onTokenRejected();
+    if (status === 401 && !opts.quiet401) onUnauthorized();
+    if (status === 429) throw new ApiError(429, "rate_limited", "Too many tries. Wait a few minutes and try again.");
+    throw new ApiError(status, err?.code ?? "error", err?.message ?? `request failed (${status})`);
   }
   if (method !== "GET") {
     clearTimeout(writeTimer);

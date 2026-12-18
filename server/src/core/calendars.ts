@@ -1,5 +1,4 @@
-import { randomUUID } from "node:crypto";
-import type { DB } from "../db.js";
+import type { DB } from "./sql.js";
 import { badRequest, notFound } from "./errors.js";
 import { getSetting, setSetting } from "./settings.js";
 import { type Change, getRow, nowIso, type Row } from "./store.js";
@@ -49,7 +48,7 @@ export function ensureDefaultCalendar(db: DB) {
     const t = nowIso();
     db.prepare(
       "INSERT INTO calendars (id, name, color, visible, sort_order, created_at, updated_at) VALUES (?, ?, ?, 1, 0, ?, ?)",
-    ).run(randomUUID(), "Personal", "#039be5", t, t);
+    ).run(crypto.randomUUID(), "Personal", "#039be5", t, t);
   }
 }
 
@@ -87,7 +86,7 @@ function check(input: CalendarInput) {
 export function createCalendar(c: Change, db: DB, input: CalendarInput): Calendar {
   check(input);
   if (!input.name) throw badRequest("name is required");
-  const id = randomUUID();
+  const id = crypto.randomUUID();
   const t = nowIso();
   const max = (db.prepare("SELECT COALESCE(MAX(sort_order), -1) m FROM calendars").get() as { m: number }).m;
   c.write("calendar", id, {

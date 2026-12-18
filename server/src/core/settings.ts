@@ -1,8 +1,8 @@
-import type { DB } from "../db.js";
+import type { DB } from "./sql.js";
 import { assertZone } from "./time.js";
 
 const DEFAULTS: Record<string, () => string> = {
-  timezone: () => process.env.TCAL_TZ || Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
+  timezone: () => globalThis.process?.env?.TCAL_TZ || Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
   birthdays_color: () => "#e67c73",
   birthdays_visible: () => "1",
   birthdays_name: () => "Birthdays",

@@ -1,7 +1,6 @@
-import { randomUUID } from "node:crypto";
 import ICAL from "ical.js";
 import { DateTime, IANAZone } from "luxon";
-import type { DB } from "../db.js";
+import type { DB } from "./sql.js";
 import { listBirthdays } from "./birthdays.js";
 import { holidaysInYear } from "./holidays.js";
 import { assertWritableCalendar } from "./calendars.js";
@@ -26,14 +25,14 @@ function esc(s: string): string {
 }
 
 /** Folds a content line at 75 octets (RFC 5545 3.1). */
+const utf8 = new TextEncoder();
 function fold(line: string): string {
-  const bytes = Buffer.from(line, "utf8");
-  if (bytes.length <= 75) return line;
+  if (utf8.encode(line).length <= 75) return line;
   const parts: string[] = [];
   let cur = "";
   let len = 0;
   for (const ch of line) {
-    const n = Buffer.byteLength(ch, "utf8");
+    const n = utf8.encode(ch).length;
     if (len + n > (parts.length ? 74 : 75)) {
       parts.push(cur);
       cur = "";
@@ -223,7 +222,7 @@ export function importIcs(c: Change, db: DB, calendarId: string, ics: string): I
   const result: ImportResult = { added: 0, updated: 0, skipped: 0, dropped: {} };
   const byUid = new Map<string, { master?: ICALComponent; exceptions: ICALComponent[] }>();
   for (const v of root.getAllSubcomponents("vevent")) {
-    const uid = text(v, "uid") || `import-${randomUUID()}`;
+    const uid = text(v, "uid") || `import-${crypto.randomUUID()}`;
     if (!byUid.has(uid)) byUid.set(uid, { exceptions: [] });
     const g = byUid.get(uid)!;
     if (v.getFirstProperty("recurrence-id")) g.exceptions.push(v);
@@ -317,7 +316,7 @@ export function importIcs(c: Change, db: DB, calendarId: string, ics: string): I
         const k = timeToMoment(t, (p.getParameter("tzid") as string | undefined) ?? start.tz, start.tz);
         const key = ev.all_day ? k.value.slice(0, 10) : k.value;
         if (!isOccurrence(rec, key)) continue;
-        writeOverride({ id: randomUUID(), event_id: eventId, original_start: key, cancelled: 1, title: null, location: null, notes: null, start: null, end: null, reminders: null });
+        writeOverride({ id: crypto.randomUUID(), event_id: eventId, original_start: key, cancelled: 1, title: null, location: null, notes: null, start: null, end: null, reminders: null });
       }
     }
     for (const x of g.exceptions) {
@@ -330,7 +329,7 @@ export function importIcs(c: Change, db: DB, calendarId: string, ics: string): I
       const xs = moment(x, "dtstart", start.tz);
       const xe = moment(x, "dtend", start.tz);
       writeOverride({
-        id: randomUUID(),
+        id: crypto.randomUUID(),
         event_id: eventId,
         original_start: key,
         cancelled: text(x, "status").toUpperCase() === "CANCELLED" ? 1 : 0,

@@ -1,11 +1,11 @@
 import { browserSupportsWebAuthn, startAuthentication } from "@simplewebauthn/browser";
 import { type FormEvent, type ReactNode, useState } from "react";
 import { ApiError, type LoginReply, post } from "./api";
-import { deviceName, forgetServer, isNative, normalizeServer, saveToken, serverUrl, setServer } from "./native";
+import { appMode, deviceName, isNative, normalizeServer, saveToken, serverUrl, setServer } from "./native";
 import { errText } from "./ui";
 
-/** The iPhone app asks for a device token instead of a cookie. */
-const tokenMode = () => (isNative ? { mode: "token", deviceName: deviceName() } : {});
+/** The iPhone app (and the standalone dev mode) asks for a device token instead of a cookie. */
+const tokenMode = () => (isNative || appMode() !== null ? { mode: "token", deviceName: deviceName() } : {});
 
 /** Keeps the device token from a finished sign-in (iPhone app only). */
 async function signedIn(r: LoginReply) {
@@ -15,7 +15,7 @@ async function signedIn(r: LoginReply) {
 /** Passkeys are tied to the server's web address, so the iPhone app signs in with codes instead. */
 const passkeysHere = () => !isNative && browserSupportsWebAuthn();
 
-function AuthCard({ title, children }: { title: string; children: ReactNode }) {
+export function AuthCard({ title, children }: { title: string; children: ReactNode }) {
   return (
     <main className="auth">
       <div className="auth-card">
@@ -53,8 +53,8 @@ export function Setup({ onDone }: { onDone: () => void }) {
   return (
     <AuthCard title="Set up your calendar">
       <p className="muted">
-        Choose the password for this calendar. You need the one-time setup code: run <code>tcal setup-code</code> on the calendar
-        server (with Docker: <code>docker compose exec tcal tcal setup-code</code>), or look for it in the server log.
+        Choose the password for this calendar. You need the one-time setup code: run <code>tcal setup-code</code> on the calendar server (with Docker:{" "}
+        <code>docker compose exec tcal tcal setup-code</code>), or look for it in the server log.
       </p>
       <form onSubmit={submit} className="stack">
         <label>
@@ -69,7 +69,11 @@ export function Setup({ onDone }: { onDone: () => void }) {
           Password again
           <input type="password" value={pw2} onChange={(e) => setPw2(e.target.value)} autoComplete="new-password" minLength={10} required />
         </label>
-        {err && <p className="error" role="alert">{err}</p>}
+        {err && (
+          <p className="error" role="alert">
+            {err}
+          </p>
+        )}
         <button className="btn primary" disabled={busy}>
           {busy ? "Setting up…" : "Set password and sign in"}
         </button>
@@ -155,7 +159,11 @@ export function Login({ onDone }: { onDone: () => void }) {
           Password
           <input type="password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="current-password" required autoFocus />
         </label>
-        {err && <p className="error" role="alert">{err}</p>}
+        {err && (
+          <p className="error" role="alert">
+            {err}
+          </p>
+        )}
         <button className="btn primary" disabled={busy}>
           {busy ? "Signing in…" : "Sign in"}
         </button>
@@ -168,7 +176,6 @@ export function Login({ onDone }: { onDone: () => void }) {
           </button>
         </>
       )}
-      {isNative && <ServerLine />}
     </AuthCard>
   );
 }
@@ -238,7 +245,11 @@ function SecondStep(props: {
             autoFocus={!hasPasskey}
           />
         </label>
-        {props.err && <p className="error" role="alert">{props.err}</p>}
+        {props.err && (
+          <p className="error" role="alert">
+            {props.err}
+          </p>
+        )}
         <button className={`btn${hasPasskey ? "" : " primary"}`} disabled={props.busy}>
           Continue
         </button>
@@ -307,32 +318,15 @@ export function ServerSetup({ onDone }: { onDone: () => void }) {
             autoFocus
           />
         </label>
-        {err && <p className="error" role="alert">{err}</p>}
+        {err && (
+          <p className="error" role="alert">
+            {err}
+          </p>
+        )}
         <button className="btn primary" disabled={busy}>
           {busy ? "Checking…" : "Continue"}
         </button>
       </form>
     </AuthCard>
-  );
-}
-
-/** Shows which server the iPhone app talks to, with a way to change it. */
-export function ServerLine() {
-  return (
-    <p className="muted small">
-      {serverUrl()}{" "}
-      <button
-        type="button"
-        className="link"
-        onClick={() =>
-          void forgetServer().then(() => {
-            location.hash = "";
-            location.reload();
-          })
-        }
-      >
-        Change server
-      </button>
-    </p>
   );
 }

@@ -1,4 +1,4 @@
-import type { DB } from "../db.js";
+import type { DB } from "./sql.js";
 import { badRequest, notFound } from "./errors.js";
 import { type Change, type Entity, type Row } from "./store.js";
 
