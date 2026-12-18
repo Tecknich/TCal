@@ -126,8 +126,8 @@
 
 <header class="hero wrap">
   <img class="icon" src="icon.svg" alt="TCal icon">
-  <h1><span>Your calendar,</span><br>on your own server.</h1>
-  <p class="lead">TCal is a personal calendar you host yourself. It runs in a browser, as an iPhone app with real reminder notifications, and as a connector that lets Claude plan your week.</p>
+  <h1><span>Your calendar,</span><br>on your phone or your server.</h1>
+  <p class="lead">TCal is a personal calendar with no account and no cloud. The iPhone app works on its own, or syncs with a server you host, so you also get it in a browser and as a connector that lets Claude plan your week.</p>
   <div class="buttons">
     <a class="btn primary" href="#download">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0-5-5m5 5 5-5M5 21h14"/></svg>
@@ -150,13 +150,15 @@
 <section id="features">
   <div class="wrap">
     <h2>Everything a calendar should do</h2>
-    <p class="sub">TCal has no ads, no tracking, and no third-party account. Your events live in one SQLite file on a machine you control.</p>
+    <p class="sub">TCal has no ads, no tracking, and no third-party account. Your events live on your phone, or in one SQLite file on a machine you control.</p>
     <div class="features">
       <div class="card"><div class="emoji">📅</div><h3>Month, week, day, agenda</h3><p>Drag events to move them, and use repeating events with "this one, following, or all" edits. You can also search everything.</p></div>
+      <div class="card"><div class="emoji">📶</div><h3>Works offline</h3><p>The app keeps the calendar on the phone. Connected to your server, it syncs both ways when it's online, and the latest change wins.</p></div>
       <div class="card"><div class="emoji">🔔</div><h3>Real reminders</h3><p>The iPhone app turns your reminders into local notifications, so they arrive even when the app is closed.</p></div>
       <div class="card"><div class="emoji">🎂</div><h3>Birthdays</h3><p>Birthdays get their own tab with ages and countdowns, and they also show up on the calendar.</p></div>
       <div class="card"><div class="emoji">✨</div><h3>Works with Claude</h3><p>A built-in MCP server lets Claude read your calendar, find free time and book events for you.</p></div>
       <div class="card"><div class="emoji">🔐</div><h3>Locked down</h3><p>Sign-in is one password plus passkeys or an authenticator app. Every change is in a history you can undo.</p></div>
+      <div class="card"><div class="emoji">📥</div><h3>Bring your events</h3><p>Import .ics files from Google Calendar or iCloud. Importing the same file again updates events instead of duplicating them.</p></div>
       <div class="card"><div class="emoji">🐳</div><h3>Easy to host</h3><p>You can run it with one <code>docker compose up</code>, or on a Proxmox container. A Cloudflare Tunnel makes it reachable from anywhere.</p></div>
     </div>
   </div>
@@ -187,13 +189,13 @@
         </a>
       </div>
       <div class="source-url"><code id="source-url"></code><button type="button" id="copy-source-2">Copy</button></div>
-      <p class="note">The app needs a TCal server to connect to: yours, at an address like <code>https://calendar.example.com</code>. <a href="https://github.com/Tecknich/TCal/blob/main/docs/self-hosting.md">Set one up</a>.</p>
+      <p class="note">No server needed: the app can keep the calendar on the iPhone. To use it on the web and with Claude too, <a href="https://github.com/Tecknich/TCal/blob/main/docs/self-hosting.md">host a TCal server</a> and connect the app to it, now or later.</p>
     </div>
 
     <div class="steps">
       <div class="card"><h3>Add the source</h3><p>Tap <b>Add to SideStore</b> on your iPhone, or paste the source URL under Sources.</p></div>
       <div class="card"><h3>Install Calendar</h3><p>Open the TCal source and install <b>Calendar</b>. SideStore signs it with your Apple ID.</p></div>
-      <div class="card"><h3>Connect</h3><p>Enter your server's address, sign in, and allow notifications for your reminders.</p></div>
+      <div class="card"><h3>Start</h3><p>Choose <b>Use on this iPhone</b>, or scan the pairing code from Settings on your server's web page. Allow notifications for your reminders.</p></div>
     </div>
   </div>
 </section>
@@ -203,12 +205,13 @@
     <h2>FAQ</h2>
     <p class="sub">Common questions about the iPhone app.</p>
     <div class="faq">
-      <details><summary>Do I need my own server?</summary><p>Yes. The app is a client for a TCal server, and there's no hosted service. The server runs anywhere Docker does, including a Raspberry Pi. The <a href="https://github.com/Tecknich/TCal/blob/main/docs/self-hosting.md">self-hosting guide</a> takes about ten minutes.</p></details>
+      <details><summary>Do I need my own server?</summary><p>No. The app works on its own, with the calendar kept on the iPhone. A server adds the web app, Claude, and sync between devices. There's no hosted service: the server runs anywhere Docker does, including a Raspberry Pi, and the <a href="https://github.com/Tecknich/TCal/blob/main/docs/self-hosting.md">self-hosting guide</a> takes about ten minutes. When you connect later, you choose which of the phone's calendars to bring along and which server calendars to merge them into.</p></details>
+      <details><summary>Does it work offline?</summary><p>Yes. The app always keeps its own copy of the calendar. Changes made offline sync when the phone is back online. If the same event was changed in two places, the latest change wins, and the other version stays in History, where you can restore it.</p></details>
       <details><summary>Why isn't it on the App Store?</summary><p>TCal is a personal project you host yourself. Sideloading with SideStore or AltStore works with a free Apple ID.</p></details>
       <details><summary>Does it keep working after 7 days?</summary><p>Apps signed with a free Apple ID expire after 7 days. SideStore and AltStore refresh them for you in the background. If a refresh is missed, open SideStore and tap Refresh. Your sign-in and data aren't affected.</p></details>
-      <details><summary>How do reminders work without push?</summary><p>Each time you open the app, come back to it, or change something, it fetches your next reminders and schedules up to 60 of them as local notifications on the phone. A reminder added from elsewhere while the app hasn't been opened for a long time can be missed, so open it now and then.</p></details>
-      <details><summary>Can I sign in with a passkey in the app?</summary><p>Not inside the app, because passkeys belong to your server's web address. Use your authenticator code or a recovery code instead. Passkeys keep working in the browser.</p></details>
-      <details><summary>Is my data sent anywhere?</summary><p>No. The app talks only to the server address you enter. Its sign-in is a device token kept in the iOS Keychain, and you can revoke it from Settings on the web.</p></details>
+      <details><summary>How do reminders work without push?</summary><p>Each time you open the app, come back to it, or change something, it schedules up to 60 of your next reminders as local notifications on the phone. A reminder added from elsewhere while the app hasn't been opened for a long time can be missed, so open it now and then.</p></details>
+      <details><summary>How do I sign the app in to my server?</summary><p>In a browser, open Settings › iPhone app › Add an iPhone and point the iPhone's Camera at the QR code. No password is typed on the phone. You can also sign in with your password and authenticator code. Passkeys work only in the browser, because they belong to your server's web address.</p></details>
+      <details><summary>Is my data sent anywhere?</summary><p>No. On its own, the app sends nothing anywhere. Connected, it talks only to your server. Its sign-in is a device token kept in the iOS Keychain, and you can revoke it from Settings on the web.</p></details>
     </div>
   </div>
 </section>

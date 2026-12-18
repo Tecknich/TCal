@@ -20,6 +20,8 @@ import {
   setupCode,
   setupPassword,
   tokenPrincipal,
+  createPairingCode,
+  redeemPairingCode,
 } from "../core/auth.js";
 import {
   createBirthday,
@@ -73,6 +75,7 @@ import { exportIcs, importIcs } from "../core/ical.js";
 import { upcomingReminders } from "../core/reminders.js";
 import { defaultZone, setDefaultZone } from "../core/settings.js";
 import { runChange } from "../core/store.js";
+import { type SyncRequest, serverSync } from "../core/sync.js";
 import { parseBound } from "../core/time.js";
 import { mcpRoutes } from "./mcp.js";
 import { oauthRoutes, resourceMetadataUrl } from "./oauth.js";
@@ -350,6 +353,22 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
     return completeLogin(req, reply, { password: "", mode: b.mode, deviceName: b.deviceName });
   });
 
+  // Pairing a phone: a signed-in browser makes a one-time code (shown as a QR
+  // code); the iPhone app trades it for a device token.
+  app.post(
+    "/api/v1/pairing",
+    { schema: { tags: ["auth"], description: "One-time code for signing in the iPhone app. Lasts 10 minutes.", response: { 200: Type.Object({ code: Type.String(), expiresAt: Type.String() }) } } },
+    async (req) => {
+      requireUser(req);
+      return createPairingCode();
+    },
+  );
+  const PairBody = Type.Object({ code: Type.String({ minLength: 1, maxLength: 40 }), deviceName: LoginBody.properties.deviceName });
+  app.post("/api/v1/auth/pair", { config: publicLogin, schema: { tags: ["auth"], body: PairBody, response: { 200: LoginReply } } }, async (req) => {
+    const b = req.body as Static<typeof PairBody>;
+    return { ok: true, token: redeemPairingCode(db, b.code, b.deviceName ?? "") };
+  });
+
   // ---------- second factors (signed-in user) ----------
   const reauth = async (password: string) => {
     if (!(await checkPassword(db, password))) throw new AppError(403, "forbidden", "password is wrong");
@@ -623,6 +642,38 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   });
   app.get("/api/v1/changes", { schema: { tags: ["history"], description: "Ids changed since a cursor; start with since=0 and keep the returned cursor.", querystring: Type.Object({ since: Type.Integer({ minimum: 0 }) }), response: { 200: Type.Object({ cursor: Type.Integer(), events: Type.Array(Type.String()), birthdays: Type.Array(Type.String()), calendars: Type.Array(Type.String()) }) } } }, async (req) =>
     changesSince(db, (req.query as { since: number }).since),
+  );
+
+  // Two-way sync with the iPhone app's own database (core/sync.ts).
+  const SyncBody = Type.Object({
+    since: Type.Integer({ minimum: 0, description: "Cursor from the last sync; 0 for everything" }),
+    changes: Type.Optional(
+      Type.Array(
+        Type.Object({
+          entity: Type.String(),
+          id: Type.String(),
+          row: Type.Union([Type.Null(), Type.Object({}, { additionalProperties: true })]),
+          changedAt: Type.String(),
+        }),
+        { maxItems: 50_000 },
+      ),
+    ),
+    settings: Type.Optional(Type.Record(Type.String(), Type.String())),
+  });
+  app.post(
+    "/api/v1/sync",
+    {
+      bodyLimit: 32 * 1024 * 1024,
+      schema: {
+        tags: ["history"],
+        description: "For the iPhone app: applies the rows it changed (newest change wins) and returns every row changed since `since`, with the new cursor.",
+        body: SyncBody,
+      },
+    },
+    async (req) => {
+      requireUser(req);
+      return runChange(db, client(req), "sync", (c) => serverSync(db, c, req.body as SyncRequest));
+    },
   );
 
   // ---------- MCP and OAuth (Claude) ----------

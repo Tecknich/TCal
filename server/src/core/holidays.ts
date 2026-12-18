@@ -1,5 +1,5 @@
 import { DateTime } from "luxon";
-import type { DB } from "../db.js";
+import type { DB } from "./sql.js";
 import { HOLIDAYS_CALENDAR_ID } from "./calendars.js";
 import { defaultZone } from "./settings.js";
 import { addDays } from "./time.js";

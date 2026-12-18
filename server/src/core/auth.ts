@@ -153,3 +153,34 @@ export function tokenPrincipal(db: DB, token: string): Principal | null {
     tokenId: row.id,
   };
 }
+
+// ---------- pairing a phone ----------
+// A signed-in browser makes a one-time code (shown as a QR code); the iPhone
+// app trades it for a device token, with no password typed on the phone. Codes
+// live in memory only: they last 10 minutes and a restart simply ends them.
+
+const PAIR_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // no 0/O or 1/I/L
+export const PAIRING_MINUTES = 10;
+const pairings = new Map<string, number>(); // sha256(code) -> expiry (ms)
+
+const normalizePairCode = (code: string) => code.toUpperCase().replace(/[^A-Z0-9]/g, "");
+
+export function createPairingCode(): { code: string; expiresAt: string } {
+  const now = Date.now();
+  for (const [k, exp] of pairings) if (exp <= now) pairings.delete(k);
+  const bytes = randomBytes(10);
+  let raw = "";
+  for (const b of bytes) raw += PAIR_ALPHABET[b % PAIR_ALPHABET.length];
+  const expires = now + PAIRING_MINUTES * 60_000;
+  pairings.set(sha256(raw), expires);
+  return { code: `${raw.slice(0, 5)}-${raw.slice(5)}`, expiresAt: new Date(expires).toISOString() };
+}
+
+/** Uses up a pairing code and returns a new device token for the phone. */
+export function redeemPairingCode(db: DB, code: string, deviceName: string): string {
+  const key = sha256(normalizePairCode(code));
+  const exp = pairings.get(key);
+  pairings.delete(key);
+  if (!exp || exp <= Date.now()) throw new AppError(401, "unauthorized", "that pairing code is wrong or has expired; make a new one in Settings on the web");
+  return createToken(db, deviceName || "iPhone", "read-write", "device").token;
+}

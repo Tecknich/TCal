@@ -1,5 +1,4 @@
-import { randomUUID } from "node:crypto";
-import type { DB } from "../db.js";
+import type { DB } from "./sql.js";
 
 /** Tables whose rows are tracked in the audit log and can be reverted. */
 export const TRACKED = {
@@ -40,7 +39,7 @@ export function putRow(db: DB, entity: Entity, id: string, row: Row | null) {
  * so the whole change can be listed in History and reverted as a unit.
  */
 export class Change {
-  readonly id = randomUUID();
+  readonly id = crypto.randomUUID();
   readonly time = nowIso();
   touched = 0;
   constructor(

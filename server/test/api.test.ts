@@ -274,3 +274,40 @@ describe("behind a reverse proxy", () => {
     expect((await a.inject({ url: "/health", remoteAddress: "10.0.0.1" })).statusCode).toBe(403);
   });
 });
+
+describe("null values", () => {
+  it("keeps a birthday's unknown year as null (not 0)", async () => {
+    const r = await call("POST", "/api/v1/birthdays", { name: "Grandma", month: 1, day: 4, year: null });
+    expect(r.status).toBe(200);
+    expect(r.body.year).toBeNull();
+    const e = await call("POST", "/api/v1/events", { calendarId: (await call("GET", "/api/v1/calendars")).body.items[0].id, title: "x", start: "2026-12-15T10:00", rrule: null });
+    expect(e.status).toBe(200);
+    expect(e.body.rrule).toBeNull();
+  });
+});
+
+describe("pairing a phone", () => {
+  it("trades a one-time code from a signed-in browser for a device token", async () => {
+    const p = await call("POST", "/api/v1/pairing");
+    expect(p.status).toBe(200);
+    expect(p.body.code).toMatch(/^[A-Z2-9]{5}-[A-Z2-9]{5}$/);
+    const saved = cookie;
+    cookie = "";
+    expect((await call("POST", "/api/v1/pairing")).status).toBe(401);
+    const r = await call("POST", "/api/v1/auth/pair", { code: p.body.code.toLowerCase().replace("-", " "), deviceName: "Sam's iPhone" });
+    expect(r.status).toBe(200);
+    const calendars = await call("GET", "/api/v1/calendars", undefined, { authorization: `Bearer ${r.body.token}` });
+    expect(calendars.status).toBe(200);
+    // Used up.
+    expect((await call("POST", "/api/v1/auth/pair", { code: p.body.code })).status).toBe(401);
+    cookie = saved;
+    const tokens = (await call("GET", "/api/v1/tokens")).body.items;
+    expect(tokens.some((t: { kind: string; name: string }) => t.kind === "device" && t.name === "Sam's iPhone")).toBe(true);
+  });
+
+  it("refuses a pairing code from an API token", async () => {
+    const t = (await call("POST", "/api/v1/tokens", { name: "bot", scope: "read-write" })).body.token;
+    cookie = "";
+    expect((await call("POST", "/api/v1/pairing", undefined, { authorization: `Bearer ${t}` })).status).toBe(403);
+  });
+});

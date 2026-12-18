@@ -1,5 +1,5 @@
 import { DateTime } from "luxon";
-import type { DB } from "../db.js";
+import type { DB } from "./sql.js";
 import { badRequest } from "./errors.js";
 import { listOccurrences } from "./events.js";
 import { defaultZone } from "./settings.js";

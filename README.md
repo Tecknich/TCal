@@ -27,7 +27,7 @@ everything else, read **[docs/self-hosting.md](docs/self-hosting.md)**.
 | - | - |
 | [server/](server/README.md) | Fastify + SQLite: REST API (`/api/v1`), MCP (`/mcp`), serves the web app |
 | [web/](web/README.md) | React + Vite + FullCalendar web app (installable on desktop and phone) |
-| [ios/](docs/iphone-app.md) | iPhone app: the web app in a Capacitor shell, with reminder notifications, installed with SideStore |
+| [ios/](docs/iphone-app.md) | iPhone app: works on its own or synced with your server (offline too), reminder notifications, installed with SideStore |
 | `Dockerfile`, `compose.yaml`, `docker/` | The container image and optional Caddy / Cloudflare Tunnel |
 | `deploy/` | systemd install for Debian/Ubuntu and Proxmox LXC |
 | `docs/` | Self-hosting guide, design spec, example deployment |

@@ -1,8 +1,11 @@
-import rrulePkg from "rrule";
+import * as rrulePkg from "rrule";
 import { badRequest } from "./errors.js";
 import { dateToFloating, floatingToDate, fromFloating, toFloating } from "./time.js";
 
-const { RRule } = rrulePkg as unknown as typeof import("rrule");
+// Node loads rrule's CommonJS build (RRule on the default export); bundlers load its ES build.
+type RRuleModule = typeof import("rrule");
+const mod = rrulePkg as unknown as RRuleModule & { default?: RRuleModule };
+const RRule = mod.RRule ?? mod.default!.RRule;
 type RRuleT = InstanceType<typeof RRule>;
 
 const ALLOWED = new Set(["FREQ", "INTERVAL", "COUNT", "UNTIL", "BYDAY", "BYMONTHDAY", "BYMONTH", "BYSETPOS", "WKST", "BYYEARDAY", "BYWEEKNO"]);

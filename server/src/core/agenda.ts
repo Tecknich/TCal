@@ -1,4 +1,4 @@
-import type { DB } from "../db.js";
+import type { DB } from "./sql.js";
 import { type BirthdayOccurrence, birthdayOccurrences } from "./birthdays.js";
 import { BIRTHDAYS_CALENDAR_ID, BUILTIN_CALENDAR_IDS, HOLIDAYS_CALENDAR_ID } from "./calendars.js";
 import { listOccurrences, type Occurrence, spanOf } from "./events.js";

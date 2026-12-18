@@ -181,6 +181,8 @@ input.num { width: 5.5rem !important; }
 .codes { columns: 2; list-style: none; padding: 0; font-size: 1.05rem; }
 .codes li { padding: 0.25rem 0; }
 .qr { align-self: center; background: #fff; padding: 6px; border-radius: 8px; }
+.pairing { display: flex; flex-direction: column; gap: 8px; }
+.pairing ol { margin: 0; padding-left: 1.2em; }
 .secret, .token { word-break: break-all; user-select: all; }
 .token { display: block; padding: 0.75rem; }
 

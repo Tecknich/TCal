@@ -1,5 +1,4 @@
-import { randomUUID } from "node:crypto";
-import type { DB } from "../db.js";
+import type { DB } from "./sql.js";
 import { assertWritableCalendar } from "./calendars.js";
 import { badRequest, notFound } from "./errors.js";
 import {
@@ -334,7 +333,7 @@ export function createEvent(c: Change, db: DB, input: EventInput, icalUid?: stri
   const tz = assertZone(input.timezone ?? defaultZone(db));
   const allDay = !!input.allDay;
   const [start, end] = normaliseTimes(allDay, input.start, input.end, tz);
-  const id = randomUUID();
+  const id = crypto.randomUUID();
   const t = nowIso();
   const row: EventRow = {
     id,
@@ -479,7 +478,7 @@ export function updateEvent(c: Change, db: DB, id: string, patch: EventInput, ta
     }
     if (patch.title !== undefined && !patch.title.trim()) throw badRequest("title must not be empty");
     const row: OverrideRow = {
-      id: existing?.id ?? randomUUID(),
+      id: existing?.id ?? crypto.randomUUID(),
       event_id: id,
       original_start: key!,
       cancelled: 0,
@@ -496,7 +495,7 @@ export function updateEvent(c: Change, db: DB, id: string, patch: EventInput, ta
   }
 
   // scope === "following": end the old series before `key`, start a new one there.
-  const newId = randomUUID();
+  const newId = crypto.randomUUID();
   const [s0, e0] = occurrenceTimes(ev, key!);
   const base: EventRow = { ...ev, id: newId, ical_uid: `${newId}@tcal`, start: s0, end: e0, created_at: nowIso() };
   const oldCount = getRrulePart(ev.rrule!, "COUNT");
@@ -525,7 +524,7 @@ export function deleteEvent(c: Change, db: DB, id: string, target: Target = {}) 
     const existing = db.prepare("SELECT * FROM event_overrides WHERE event_id = ? AND original_start = ?").get(id, key) as OverrideRow | undefined;
     const row: OverrideRow = existing
       ? { ...existing, cancelled: 1 }
-      : { id: randomUUID(), event_id: id, original_start: key!, cancelled: 1, title: null, location: null, notes: null, start: null, end: null, reminders: null };
+      : { id: crypto.randomUUID(), event_id: id, original_start: key!, cancelled: 1, title: null, location: null, notes: null, start: null, end: null, reminders: null };
     c.write("override", row.id, row as unknown as Row);
     c.write("event", id, { ...ev, updated_at: t, last_changed_by: c.client } as unknown as Row);
     return;
