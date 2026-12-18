@@ -4,11 +4,16 @@ import Capacitor
 @main
 struct CapacitorApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
+    /// The native Liquid Glass bars over the page (GlassChrome.swift).
+    @StateObject private var chrome = ChromeModel()
 
     var body: some Scene {
         WindowGroup {
-            CapacitorView()
-                .ignoresSafeArea()
+            ZStack {
+                CapacitorView(chrome: chrome)
+                    .ignoresSafeArea()
+                GlassChrome(model: chrome)
+            }
                 .onOpenURL { url in
                     SceneDelegateProxy.shared.handle(openURL: url)
                 }

@@ -228,7 +228,7 @@ export function EventDialog(props: Props) {
         }
       >
         <form id="event-form" onSubmit={save} className="stack">
-          <input className="title-input" placeholder="Add title" aria-label="Title" value={f.title} onChange={(e) => set("title", e.target.value)} autoFocus maxLength={500} />
+          <input className="title-input" placeholder="Add title" aria-label="Title" value={f.title} onChange={(e) => set("title", e.target.value)} autoFocus={!occ} maxLength={500} />
           <div className="row wrap">
             <label className="check">
               <input type="checkbox" checked={f.allDay} onChange={(e) => toggleAllDay(e.target.checked)} /> All day

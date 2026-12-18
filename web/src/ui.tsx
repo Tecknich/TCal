@@ -1,5 +1,6 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { get, post } from "./api";
+import { sheetOpened } from "./chrome";
 
 // ---------- modal ----------
 
@@ -7,14 +8,18 @@ export function Modal(props: { title: string; onClose: () => void; children: Rea
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
-    const first = ref.current?.querySelector<HTMLElement>("[autofocus], input, select, textarea, button");
+    // On iPhone a focused field brings up the keyboard, so only a field marked autofocus gets focus there.
+    const ios = document.documentElement.classList.contains("ios");
+    const first = ref.current?.querySelector<HTMLElement>(ios ? "[autofocus]" : "[autofocus], input, select, textarea, button");
     first?.focus();
+    const closeSheet = sheetOpened();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") props.onClose();
     };
     document.addEventListener("keydown", onKey);
     return () => {
       document.removeEventListener("keydown", onKey);
+      closeSheet();
       prev?.focus?.();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps

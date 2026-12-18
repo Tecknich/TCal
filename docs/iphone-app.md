@@ -33,6 +33,13 @@ What the shell adds over the website:
   under Settings > API tokens, where you can revoke it; the app then keeps
   working offline and offers to sign in again. Passkeys are not available
   inside the app: they belong to the server's web address.
+- **Its own iPhone layout.** The tab bar, the + button and the calendar's
+  top buttons (Today, view, search, calendars) are native SwiftUI controls
+  with iOS 26 Liquid Glass (`ios/App/App/GlassChrome.swift`; a material
+  look before iOS 26), floating over the page. The page underneath switches
+  to an iPhone layout (`web/src/ios.css`): large titles, iPhone-style month,
+  week, day and agenda views, swipe between periods, sheets and inset
+  grouped lists. The page and the bars talk through `web/src/chrome.ts`.
 - **Reminders as notifications.** On launch, whenever the app comes back to
   the foreground, after every change, and when synced changes arrive, the app
   schedules the next reminders (up to 60; iOS allows 64 per app) as local
@@ -120,7 +127,9 @@ are kept.
   doesn't work in the app (passkeys, the .ics download link).
 - To try the phone app in a desktop browser, run the dev server
   (`npm run dev` in `web/`), then in the browser console run
-  `localStorage.setItem("tcal.mode", "local")` and reload.
+  `localStorage.setItem("tcal.mode", "local")` and reload. Add
+  `localStorage.setItem("tcal.chrome", "mock")` for the iPhone layout with
+  a stand-in for the native bars (`web/src/ChromeMock.tsx`).
 - The server allows `capacitor://localhost` through CORS, returns a device
   token for `POST /api/v1/auth/login` with `"mode": "token"` or for a pairing
   code (`POST /api/v1/auth/pair`), and syncs at `POST /api/v1/sync`.
