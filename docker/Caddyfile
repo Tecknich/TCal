@@ -1,0 +1,7 @@
+# HTTPS for TCal with a certificate from Let's Encrypt. Needs TCAL_DOMAIN to
+# point at this machine and ports 80 and 443 to reach it from the internet.
+# For a home-network-only setup, see docs/self-hosting.md.
+{$TCAL_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy tcal:3000
+}

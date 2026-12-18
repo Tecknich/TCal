@@ -1,0 +1,2 @@
+# Local settings for docker compose (secrets such as TUNNEL_TOKEN)
+.env

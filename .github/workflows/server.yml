@@ -1,0 +1,35 @@
+name: server
+on:
+  push:
+    paths: ["server/**", ".github/workflows/server.yml"]
+  pull_request:
+    paths: ["server/**", ".github/workflows/server.yml"]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      # actions/checkout cannot fetch from a SHA-256 repository (it truncates
+      # object ids to 40 characters), so check out by ref with plain git.
+      - name: Checkout
+        working-directory: .
+        env:
+          TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          REF: ${{ github.ref }}
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "https://x-access-token:${TOKEN}@github.com/${REPO}"
+          git fetch -q --depth=1 origin "$REF"
+          git checkout -q FETCH_HEAD
+          git log -1 --oneline
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test

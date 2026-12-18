@@ -1,0 +1,73 @@
+name: ios
+# Builds the iPhone app on a GitHub macOS runner, attaches Calendar.ipa to the
+# release for the version (v<web/package.json version>), and lists it in
+# sidestore/source.json so SideStore offers the update. Runs when a v* tag is
+# pushed, or by hand from the Actions tab.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: ios-release
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: macos-26
+    steps:
+      # actions/checkout cannot fetch from a SHA-256 repository, so check out with plain git.
+      - name: Checkout
+        env:
+          TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          REF: ${{ github.ref }}
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "https://x-access-token:${TOKEN}@github.com/${REPO}"
+          git fetch -q --depth=1 origin "$REF"
+          git checkout -q FETCH_HEAD
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Build Calendar.ipa
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}
+        run: ios/build-ipa.sh
+      - name: Keep the Xcode log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcodebuild-log
+          path: ios/build/xcodebuild.log
+      - name: Attach it to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$(node -p 'require("./web/package.json").version')"
+          tag="v$version"
+          if [ "${GITHUB_REF_TYPE}" = tag ] && [ "${GITHUB_REF_NAME}" != "$tag" ]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} doesn't match web/package.json version $version"
+            exit 1
+          fi
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" ios/build/Calendar.ipa --clobber
+          else
+            gh release create "$tag" ios/build/Calendar.ipa --title "TCal $version" --notes "TCal $version" --target "$GITHUB_SHA"
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "TAG=$tag" >> "$GITHUB_ENV"
+      - name: List it in the SideStore source
+        env:
+          TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          url="https://github.com/${REPO}/releases/download/${TAG}/Calendar.ipa"
+          cp ios/build/Calendar.ipa /tmp/Calendar.ipa
+          git fetch -q --depth=1 origin main
+          git checkout -q -B main FETCH_HEAD
+          node sidestore/update-source.mjs "$VERSION" "${{ github.run_number }}" "$url" /tmp/Calendar.ipa
+          git add sidestore/source.json
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "SideStore source: Calendar $VERSION (build ${{ github.run_number }})"
+          git push -q origin HEAD:main

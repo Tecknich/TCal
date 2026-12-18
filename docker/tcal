@@ -1,0 +1,4 @@
+#!/bin/sh
+# Owner commands inside the container:
+#   docker compose exec tcal tcal setup-code | reset-mfa | reset-password
+cd /app/server && exec node dist/cli.js "$@"

@@ -1,0 +1,27 @@
+{
+  "name": "TCal",
+  "identifier": "com.tecknich.tcal.source",
+  "subtitle": "A personal calendar you host yourself",
+  "description": "The TCal iPhone app. It connects to your own TCal server.",
+  "iconURL": "https://raw.githubusercontent.com/Tecknich/TCal/main/web/public/icon-512.png",
+  "website": "https://github.com/Tecknich/TCal",
+  "tintColor": "#1a73e8",
+  "apps": [
+    {
+      "name": "Calendar",
+      "bundleIdentifier": "com.tecknich.tcal",
+      "developerName": "Tecknich",
+      "subtitle": "Your self-hosted TCal calendar",
+      "localizedDescription": "Month, week, day and agenda views, repeating events, birthdays and US holidays, with reminders as notifications on the phone. Needs your own TCal server (https://github.com/Tecknich/TCal).",
+      "iconURL": "https://raw.githubusercontent.com/Tecknich/TCal/main/web/public/icon-512.png",
+      "tintColor": "#1a73e8",
+      "category": "productivity",
+      "appPermissions": {
+        "entitlements": [],
+        "privacy": {}
+      },
+      "versions": []
+    }
+  ],
+  "news": []
+}

@@ -1,0 +1,73 @@
+# TCal with Docker Compose. Copy .env.example to .env, edit it, then:
+#   docker compose up -d                       # the calendar alone, on port 3000
+#   docker compose --profile caddy up -d       # plus Caddy for HTTPS on your own domain
+#   docker compose --profile tunnel up -d      # plus a Cloudflare Tunnel
+# Full guide: docs/self-hosting.md
+
+name: tcal
+
+services:
+  tcal:
+    build: .
+    image: tcal:latest
+    restart: unless-stopped
+    environment:
+      TCAL_ORIGIN: ${TCAL_ORIGIN:-}
+      TCAL_TZ: ${TCAL_TZ:-UTC}
+      TCAL_CORS_ORIGINS: ${TCAL_CORS_ORIGINS:-}
+      # The Caddy and cloudflared below have fixed addresses on this network,
+      # so their X-Forwarded-* headers can be trusted and nothing else can.
+      TCAL_TRUSTED_PROXIES: ${TCAL_TRUSTED_PROXIES:-172.30.80.10,172.30.80.11}
+      TCAL_ALLOW_ONLY: ${TCAL_ALLOW_ONLY:-}
+    ports:
+      # Set TCAL_BIND=127.0.0.1 when a proxy or tunnel is the way in.
+      - "${TCAL_BIND:-0.0.0.0}:${TCAL_HTTP_PORT:-3000}:3000"
+    volumes:
+      - tcal-data:/data
+    networks:
+      tcal:
+
+  caddy:
+    profiles: [caddy]
+    image: caddy:2
+    restart: unless-stopped
+    depends_on: [tcal]
+    environment:
+      TCAL_DOMAIN: ${TCAL_DOMAIN:-}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./docker/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks:
+      tcal:
+        ipv4_address: 172.30.80.10
+
+  cloudflared:
+    profiles: [tunnel]
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    depends_on: [tcal]
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+    networks:
+      tcal:
+        ipv4_address: 172.30.80.11
+
+networks:
+  tcal:
+    ipam:
+      config:
+        # Fixed addresses (.10, .11) for the proxies; containers that join
+        # without one are given addresses from the upper half only.
+        - subnet: 172.30.80.0/24
+          ip_range: 172.30.80.128/25
+
+volumes:
+  tcal-data:
+  caddy-data:
+  caddy-config:

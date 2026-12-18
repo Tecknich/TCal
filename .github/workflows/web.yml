@@ -1,0 +1,33 @@
+name: web
+on:
+  push:
+    paths: ["web/**", "server/**", ".github/workflows/web.yml"]
+  pull_request:
+    paths: ["web/**", "server/**", ".github/workflows/web.yml"]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      # actions/checkout cannot fetch from a SHA-256 repository, so check out with plain git.
+      - name: Checkout
+        env:
+          TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          REF: ${{ github.ref }}
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "https://x-access-token:${TOKEN}@github.com/${REPO}"
+          git fetch -q --depth=1 origin "$REF"
+          git checkout -q FETCH_HEAD
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build the server
+        working-directory: server
+        run: npm ci && npm run build
+      - name: Unit tests and build
+        working-directory: web
+        run: npm ci && npm test && npm run build
+      - name: End-to-end tests (desktop and phone sizes)
+        working-directory: web
+        run: npx playwright install --with-deps chromium && npx playwright test
