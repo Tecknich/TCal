@@ -8,7 +8,7 @@
   "tintColor": "#1a73e8",
   "apps": [
     {
-      "name": "Calendar",
+      "name": "TCalendar",
       "bundleIdentifier": "com.tecknich.tcal",
       "developerName": "Tecknich",
       "subtitle": "Your self-hosted TCal calendar",

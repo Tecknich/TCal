@@ -5,7 +5,7 @@ import type { CapacitorConfig } from "@capacitor/cli";
 // `npx cap sync ios` copies it into the Xcode project.
 const config: CapacitorConfig = {
   appId: "com.tecknich.tcal",
-  appName: "Calendar",
+  appName: "TCalendar",
   webDir: "dist",
   ios: {
     path: "../ios",
