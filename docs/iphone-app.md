@@ -85,7 +85,7 @@ SideStore once, under **Sources > +**:
 https://raw.githubusercontent.com/Tecknich/TCal/main/sidestore/source.json
 ```
 
-Then install **Calendar** from it. When a new version is released, SideStore
+Then install **TCalendar** from it. When a new version is released, SideStore
 offers the update. Raise the version in `web/package.json` (and the server's)
 for each release: SideStore only sees an update when the version changes.
 
@@ -97,7 +97,7 @@ your own free Apple ID, and refreshes them before the 7-day signing expires.
 1. Get `ios/build/Calendar.ipa` onto the iPhone: AirDrop it, or save it to
    iCloud Drive and find it in the Files app.
 2. In SideStore, go to **My Apps**, tap **+**, and pick `Calendar.ipa`.
-3. Open **Calendar**, choose **Use on this iPhone** or connect to your
+3. Open **TCalendar**, choose **Use on this iPhone** or connect to your
    server, and allow notifications when asked.
 
 SideStore refreshes the app in the background (its own setting); if it
