@@ -9,7 +9,14 @@
     "noEmit": true,
     "skipLibCheck": true,
     "isolatedModules": true,
-    "types": ["vite/client"]
+    "types": ["vite/client"],
+    // The phone app runs the server's calendar code (../server/src/core): its
+    // packages come from this app's node_modules, so the server's needn't be installed.
+    "paths": {
+      "luxon": ["./node_modules/@types/luxon"],
+      "rrule": ["./node_modules/rrule"],
+      "ical.js": ["./node_modules/ical.js"]
+    }
   },
   "include": ["src"]
 }
