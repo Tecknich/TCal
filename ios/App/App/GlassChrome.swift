@@ -12,13 +12,28 @@ final class ChromeModel: ObservableObject {
     @Published var visible = false
     @Published var tab = "calendar"
     @Published var view = "listWeek"
+    /// "system", "light" or "dark" (Settings > Appearance).
+    @Published var appearance = "system" {
+        didSet { if appearance != oldValue { applyAppearance() } }
+    }
     weak var webView: WKWebView?
+
+    /// Light or dark for the whole app, the page included (its prefers-color-scheme
+    /// follows the window). Set on the windows directly: SwiftUI's
+    /// preferredColorScheme doesn't reliably go back to following the phone.
+    private func applyAppearance() {
+        let style: UIUserInterfaceStyle = appearance == "light" ? .light : appearance == "dark" ? .dark : .unspecified
+        for scene in UIApplication.shared.connectedScenes {
+            (scene as? UIWindowScene)?.windows.forEach { $0.overrideUserInterfaceStyle = style }
+        }
+    }
 
     func update(_ body: [String: Any]) {
         withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
             if let v = body["visible"] as? Bool { visible = v }
             if let t = body["tab"] as? String { tab = t }
             if let v = body["view"] as? String { view = v }
+            if let a = body["appearance"] as? String { appearance = a }
         }
     }
 

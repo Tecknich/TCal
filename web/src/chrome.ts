@@ -7,12 +7,15 @@
 import type { ViewName } from "./CalendarPage";
 
 export type ChromeTab = "calendar" | "birthdays" | "settings";
+/** The app's light or dark look: the phone's setting, or always one of them. */
+export type Appearance = "system" | "light" | "dark";
 
 export interface ChromeState {
   /** Bars shown: false on the sign-in screens and while a sheet is open. */
   visible: boolean;
   tab: ChromeTab;
   view: ViewName;
+  appearance: Appearance;
 }
 
 export type ChromeAction =
@@ -34,7 +37,12 @@ export const mockChrome = () => import.meta.env.DEV && localStorage.getItem("tca
 /** Whether native bars draw over this page (the iPhone app). */
 export const hasNativeChrome = () => !!handler() || mockChrome();
 
-const state: ChromeState = { visible: false, tab: "calendar", view: "listWeek" };
+const APPEARANCE_KEY = "tcal.appearance";
+const savedAppearance = (): Appearance => {
+  const a = localStorage.getItem(APPEARANCE_KEY);
+  return a === "light" || a === "dark" ? a : "system";
+};
+const state: ChromeState = { visible: false, tab: "calendar", view: "listWeek", appearance: savedAppearance() };
 let sheets = 0;
 const listeners = new Set<(s: ChromeState) => void>();
 
@@ -81,12 +89,22 @@ export function chromeAction(a: ChromeAction) {
   window.dispatchEvent(new CustomEvent("tcal-chrome", { detail: a }));
 }
 
+export const appearance = () => state.appearance;
+
+/** Sets the app's look. The native side applies it to the whole app, the page included. */
+export function setAppearance(a: Appearance) {
+  if (a === "system") localStorage.removeItem(APPEARANCE_KEY);
+  else localStorage.setItem(APPEARANCE_KEY, a);
+  setChrome({ appearance: a });
+}
+
 /** Marks the page for the iPhone layout (styles in ios.css). Call once at start. */
 export function applyIosLayout(on: boolean) {
   const root = document.documentElement;
   root.classList.toggle("ios", on);
   if (!on) return;
   root.classList.toggle("native-chrome", hasNativeChrome());
+  send(); // the saved appearance, before anything is drawn
   // With the keyboard up, WebKit scrolls the whole page to show the focused
   // field, which slides sheets under the status bar. Keep the page still and
   // size sheets to the visible area above the keyboard instead (--vvh).

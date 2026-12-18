@@ -2,6 +2,7 @@ import { browserSupportsWebAuthn, startRegistration } from "@simplewebauthn/brow
 import { DateTime } from "luxon";
 import QRCode from "qrcode";
 import { type FormEvent, type ReactNode, useCallback, useEffect, useState } from "react";
+import { type Appearance, appearance, hasNativeChrome, setAppearance } from "./chrome";
 import { appMode, disconnect, isNative, serverUrl, syncNow } from "./native";
 import type { SyncState } from "./local/sync";
 import { type ApiToken, type Calendar, type HistoryEntry, type ImportResult, type MfaStatus, type PasskeyInfo, api, del, get, patch, post } from "./api";
@@ -59,6 +60,7 @@ export function SettingsPage(props: {
         ))}
       </nav>
       <CalendarsSection calendars={props.calendars} onChanged={props.onCalendarsChanged} />
+      {hasNativeChrome() && <AppearanceSection />}
       <TimezoneSection zone={props.zone} onChanged={props.onZoneChanged} />
       {appMode() === "local" ? (
         <Section title="Server" id="s-server">
@@ -96,6 +98,34 @@ export function SettingsPage(props: {
         </section>
       )}
     </div>
+  );
+}
+
+// ---------- appearance (iPhone app) ----------
+
+function AppearanceSection() {
+  const [a, setA] = useState<Appearance>(appearance);
+  const choose = (v: Appearance) => {
+    setA(v);
+    setAppearance(v);
+  };
+  return (
+    <Section title="Appearance" id="s-appearance">
+      <div className="segmented" role="radiogroup" aria-label="Appearance">
+        {(
+          [
+            ["system", "System"],
+            ["light", "Light"],
+            ["dark", "Dark"],
+          ] as [Appearance, string][]
+        ).map(([v, label]) => (
+          <button key={v} type="button" role="radio" aria-checked={a === v} className={a === v ? "on" : ""} onClick={() => choose(v)}>
+            {label}
+          </button>
+        ))}
+      </div>
+      <p className="muted small">System follows the iPhone's own light or dark setting.</p>
+    </Section>
   );
 }
 
