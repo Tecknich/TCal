@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { type Calendar, configureApi, get, post, setUnauthorizedHandler } from "./api";
 import { Login, Setup } from "./Auth";
+import { ChromeMock } from "./ChromeMock";
+import { mockChrome, onChromeAction, setChrome } from "./chrome";
 import { ConnectServer, Welcome } from "./Connect";
 import { BirthdayDialog, BirthdaysPage } from "./Birthdays";
 import { CalendarPage } from "./CalendarPage";
@@ -183,6 +185,18 @@ function Main({ onSignOut, onConnect, onReauth }: { onSignOut: () => void; onCon
     location.hash = `#/${t}`;
   };
 
+  // iPhone app: the native tab bar follows the page, and its taps come back here.
+  useEffect(() => setChrome({ visible: true, tab }), [tab]);
+  useEffect(() => () => setChrome({ visible: false }), []);
+  useEffect(
+    () =>
+      onChromeAction((a) => {
+        if (a.action === "tab") go(a.tab);
+        else if (a.action === "create" && tabFromHash() === "birthdays") setBirthday({ id: null });
+      }),
+    [],
+  );
+
   if (!calendars || !zone) return <div className="splash" aria-busy="true" />;
 
   return (
@@ -238,6 +252,7 @@ function Main({ onSignOut, onConnect, onReauth }: { onSignOut: () => void; onCon
           />
         )}
       </main>
+      {mockChrome() && <ChromeMock />}
       {birthday && (
         <BirthdayDialog
           id={birthday.id}

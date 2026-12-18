@@ -1,10 +1,14 @@
 import SwiftUI
 import Capacitor
 
-public struct CapacitorView: UIViewControllerRepresentable {
-    public func makeUIViewController(context: Context) -> CAPBridgeViewController {
-        CAPBridgeViewController()
+struct CapacitorView: UIViewControllerRepresentable {
+    let chrome: ChromeModel
+
+    func makeUIViewController(context: Context) -> CAPBridgeViewController {
+        let vc = TCalBridgeViewController()
+        vc.chrome = chrome
+        return vc
     }
 
-    public func updateUIViewController(_ vc: CAPBridgeViewController, context: Context) {}
+    func updateUIViewController(_ vc: CAPBridgeViewController, context: Context) {}
 }

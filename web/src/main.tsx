@@ -1,8 +1,13 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
+import { applyIosLayout, mockChrome } from "./chrome";
 import { initNative, isNative } from "./native";
 import "./styles.css";
+import "./ios.css";
+
+// The iPhone app gets its own layout, under native Liquid Glass bars.
+applyIosLayout(isNative || mockChrome());
 
 void initNative().then(() =>
   createRoot(document.getElementById("root")!).render(

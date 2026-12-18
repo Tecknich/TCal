@@ -6,8 +6,9 @@ import luxonPlugin from "@fullcalendar/luxon3";
 import FullCalendar from "@fullcalendar/react";
 import timeGridPlugin from "@fullcalendar/timegrid";
 import { DateTime } from "luxon";
-import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type FormEvent, type TouchEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type Calendar, type EventDetail, type EventInput, type EventOccurrence, type Occurrence, type Scope, get, patch, qs } from "./api";
+import { hasNativeChrome, onChromeAction, setChrome, sheetOpened } from "./chrome";
 import { EventDialog, type NewEventDraft, ScopeChoice } from "./EventDialog";
 import { addDays, shiftSeries } from "./lib";
 import { errText, useToast, withUndo } from "./ui";
@@ -19,6 +20,15 @@ const VIEWS: { id: ViewName; label: string; short: string }[] = [
   { id: "timeGridDay", label: "Day", short: "D" },
   { id: "listWeek", label: "Agenda", short: "A" },
 ];
+
+// iPhone: the weekday letter over the day number, like the iPhone's own calendar.
+// FullCalendar's dates are wall-clock times stored as UTC here (named time zone).
+const dayHead = (a: { date: Date; view: { type: string } }) => (
+  <span className="day-head">
+    <small>{a.date.toLocaleDateString("en-US", { weekday: a.view.type === "timeGridDay" ? "long" : "narrow", timeZone: "UTC" })}</small>
+    <b>{a.date.getUTCDate()}</b>
+  </span>
+);
 
 const narrow = () => window.matchMedia("(max-width: 760px)").matches;
 
@@ -61,6 +71,10 @@ export function CalendarPage(props: Props) {
   const [search, setSearch] = useState("");
   const [results, setResults] = useState<Occurrence[] | null>(null);
   const [searching, setSearching] = useState(false);
+  // iPhone app: the search field shows when the native search button is tapped.
+  const native = hasNativeChrome();
+  const [searchOpen, setSearchOpen] = useState(false);
+  const searchInput = useRef<HTMLInputElement>(null);
 
   const calMap = useMemo(() => new Map(calendars.map((c) => [c.id, c])), [calendars]);
   const visibleIds = useMemo(() => calendars.filter((c) => c.visible).map((c) => c.id), [calendars]);
@@ -81,7 +95,16 @@ export function CalendarPage(props: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [visKey],
   );
-  const eventSource = useMemo(() => ({ events: (info: EventSourceFuncArg, ok: (e: FcEvent[]) => void, fail: (e: Error) => void) => void fetchEvents(info).then(ok, (e) => { fail(e); toast(errText(e), { error: true }); }) }), [fetchEvents, toast]);
+  const eventSource = useMemo(
+    () => ({
+      events: (info: EventSourceFuncArg, ok: (e: FcEvent[]) => void, fail: (e: Error) => void) =>
+        void fetchEvents(info).then(ok, (e) => {
+          fail(e);
+          toast(errText(e), { error: true });
+        }),
+    }),
+    [fetchEvents, toast],
+  );
 
   const changeView = (v: ViewName) => {
     setView(v);
@@ -91,9 +114,52 @@ export function CalendarPage(props: Props) {
 
   const refresh = () => api()?.refetchEvents();
 
+  // iPhone app: the native bars show the current view and send their taps here.
+  useEffect(() => setChrome({ view }), [view]);
+  useEffect(() => (props.sidebarOpen ? sheetOpened() : undefined), [props.sidebarOpen]);
+  const actions = useRef<(a: Parameters<Parameters<typeof onChromeAction>[0]>[0]) => void>(() => {});
+  actions.current = (a) => {
+    if (a.action === "today") api()?.today();
+    else if (a.action === "view") changeView(a.view);
+    else if (a.action === "create") createNow();
+    else if (a.action === "calendars") props.setSidebarOpen(true);
+    else if (a.action === "search") {
+      if (searchOpen) closeSearch();
+      else {
+        setSearchOpen(true);
+        setTimeout(() => searchInput.current?.focus(), 50);
+      }
+    }
+  };
+  useEffect(() => onChromeAction((a) => actions.current(a)), []);
+  const closeSearch = () => {
+    setSearchOpen(false);
+    setResults(null);
+    setSearch("");
+  };
+
+  // iPhone app: swipe sideways on the calendar to go to the previous or next month, week or day.
+  const swipe = useRef<{ x: number; y: number; t: number } | null>(null);
+  const onTouchStart = (e: TouchEvent) => {
+    const t = e.touches[0];
+    swipe.current = e.touches.length === 1 ? { x: t.clientX, y: t.clientY, t: Date.now() } : null;
+  };
+  const onTouchEnd = (e: TouchEvent) => {
+    const s = swipe.current;
+    swipe.current = null;
+    if (!s || !native || view === "listWeek") return;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - s.x;
+    const dy = t.clientY - s.y;
+    if (Date.now() - s.t < 600 && Math.abs(dx) > 70 && Math.abs(dx) > 2 * Math.abs(dy)) dx < 0 ? api()?.next() : api()?.prev();
+  };
+
   const openOccurrence = (o: Occurrence) => {
     if (o.kind === "birthday") props.onOpenBirthday(o.birthdayId);
-    else if (o.kind === "holiday") toast(`${o.title}: ${o.holidayType === "federal" ? (o.observed ? "federal holiday, observed on this weekday" : "US federal holiday") : "observance, not a day off"}`);
+    else if (o.kind === "holiday")
+      toast(
+        `${o.title}: ${o.holidayType === "federal" ? (o.observed ? "federal holiday, observed on this weekday" : "US federal holiday") : "observance, not a day off"}`,
+      );
     else setEditing({ occurrence: o });
   };
 
@@ -134,7 +200,13 @@ export function CalendarPage(props: Props) {
     if (occ.kind !== "event") return revert();
     const allDay = ev.allDay;
     const start = allDay ? ev.startStr.slice(0, 10) : utc(ev.startStr);
-    const end = allDay ? (ev.endStr ? ev.endStr.slice(0, 10) : addDays(start, 1)) : ev.endStr ? utc(ev.endStr) : new Date(new Date(start).getTime() + 3600_000).toISOString();
+    const end = allDay
+      ? ev.endStr
+        ? ev.endStr.slice(0, 10)
+        : addDays(start, 1)
+      : ev.endStr
+        ? utc(ev.endStr)
+        : new Date(new Date(start).getTime() + 3600_000).toISOString();
     const body: EventInput = { start, end };
     if (allDay !== occ.allDay) body.allDay = allDay;
     try {
@@ -203,7 +275,14 @@ export function CalendarPage(props: Props) {
   return (
     <div className="cal-page">
       <aside className={`sidebar${props.sidebarOpen ? " open" : ""}`} aria-label="Calendars">
-        <button type="button" className="btn primary create" onClick={() => { props.setSidebarOpen(false); createNow(); }}>
+        <button
+          type="button"
+          className="btn primary create"
+          onClick={() => {
+            props.setSidebarOpen(false);
+            createNow();
+          }}
+        >
           + Create
         </button>
         <h3>My calendars</h3>
@@ -238,8 +317,9 @@ export function CalendarPage(props: Props) {
             </button>
             <h2 className="cal-title">{title}</h2>
           </div>
-          <form className="search-form" role="search" onSubmit={runSearch}>
+          <form className={`search-form${searchOpen ? " open" : ""}`} role="search" onSubmit={runSearch}>
             <input
+              ref={searchInput}
               type="search"
               placeholder="Search events"
               aria-label="Search events"
@@ -249,6 +329,11 @@ export function CalendarPage(props: Props) {
                 if (!e.target.value) setResults(null);
               }}
             />
+            {native && searchOpen && (
+              <button type="button" className="link cancel" onClick={closeSearch}>
+                Cancel
+              </button>
+            )}
           </form>
           <div className="views" role="tablist" aria-label="View">
             {VIEWS.map((v) => (
@@ -262,10 +347,15 @@ export function CalendarPage(props: Props) {
         {results && (
           <div className="results" aria-label="Search results">
             <div className="results-head">
-              <strong>
-                {searching ? "Searching…" : `${results.length} result${results.length === 1 ? "" : "s"} for “${search.trim()}”`}
-              </strong>
-              <button type="button" className="link" onClick={() => { setResults(null); setSearch(""); }}>
+              <strong>{searching ? "Searching…" : `${results.length} result${results.length === 1 ? "" : "s"} for “${search.trim()}”`}</strong>
+              <button
+                type="button"
+                className="link"
+                onClick={() => {
+                  setResults(null);
+                  setSearch("");
+                }}
+              >
                 Close
               </button>
             </div>
@@ -282,7 +372,14 @@ export function CalendarPage(props: Props) {
                       </span>
                     </span>
                   </button>
-                  <button type="button" className="link small" onClick={() => { api()?.gotoDate(o.start.slice(0, 10)); setResults(null); }}>
+                  <button
+                    type="button"
+                    className="link small"
+                    onClick={() => {
+                      api()?.gotoDate(o.start.slice(0, 10));
+                      setResults(null);
+                    }}
+                  >
                     Show
                   </button>
                 </li>
@@ -291,7 +388,7 @@ export function CalendarPage(props: Props) {
           </div>
         )}
 
-        <div className="fc-wrap" hidden={!!results}>
+        <div className="fc-wrap" hidden={!!results} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
           <FullCalendar
             ref={ref}
             plugins={[dayGridPlugin, timeGridPlugin, listPlugin, interactionPlugin, luxonPlugin]}
@@ -320,7 +417,11 @@ export function CalendarPage(props: Props) {
             eventDrop={(a: EventDropArg) => void onChangeTimes(a.event, a.revert)}
             eventResize={(a: EventResizeDoneArg) => void onChangeTimes(a.event, a.revert)}
             noEventsContent="Nothing planned"
-            views={{ listWeek: { listDayFormat: { weekday: "long", day: "numeric", month: "long" }, listDaySideFormat: false } }}
+            views={{
+              listWeek: { listDayFormat: { weekday: "long", day: "numeric", month: "long" }, listDaySideFormat: false },
+              // iPhone: "Mon 14" above the week's columns, like the iPhone's own calendar.
+              ...(native ? { timeGridWeek: { dayHeaderContent: dayHead }, timeGridDay: { dayHeaderContent: dayHead } } : {}),
+            }}
           />
         </div>
         <button type="button" className="fab" aria-label="Create event" onClick={createNow}>
