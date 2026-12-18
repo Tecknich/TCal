@@ -126,7 +126,8 @@ html.ios .fc .fc-list-event td:first-child { padding-left: 16px; }
 html.ios .fc .fc-list-event { border-bottom: 0.5px solid var(--line); }
 html.ios .fc .fc-list-event-time { color: var(--muted); font-size: 15px; width: 1%; white-space: nowrap; }
 html.ios .fc .fc-list-event-graphic { padding: 0 10px 0 0 !important; }
-html.ios .fc .fc-list-event-dot { border-width: 0; width: 4px; height: 34px; border-radius: 2px; background: var(--fc-event-border-color, var(--accent)); display: block; }
+/* FullCalendar gives the dot its calendar's color as an inline border-color, so draw the bar with the border. */
+html.ios .fc .fc-list-event-dot { border-width: 0 0 0 4px; width: 0; height: 34px; border-radius: 2px; display: block; }
 html.ios .fc .fc-list-event-title { font-size: 17px; font-weight: 500; }
 html.ios .fc .fc-list-empty { background: var(--bg); color: var(--muted); }
 
