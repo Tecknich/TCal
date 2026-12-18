@@ -27,7 +27,10 @@ let server: string | null = null;
 let token: string | null = null;
 let mode: Mode = null;
 
-const secure = () => import("capacitor-secure-storage-plugin").then((m) => m.SecureStoragePlugin);
+// Capacitor plugins are proxies that answer every property, "then" included,
+// so a plugin must never be the value of a promise (awaiting it hangs forever
+// on iOS). These return the module, and callers take the plugin from it.
+const secureModule = () => import("capacitor-secure-storage-plugin");
 const sync = () => import("./local/sync");
 
 /** Whether this page runs the phone app's own calendar (also in the dev server with localStorage tcal.mode set). */
@@ -42,7 +45,7 @@ export async function initNative(): Promise<void> {
   mode = saved === "local" ? "local" : saved === "sync" || saved === "server" || server ? "sync" : null;
   if (mode) localStorage.setItem(MODE_KEY, mode);
   try {
-    token = isNative ? (await (await secure()).get({ key: TOKEN_KEY })).value || null : sessionStorage.getItem(TOKEN_KEY);
+    token = isNative ? (await (await secureModule()).SecureStoragePlugin.get({ key: TOKEN_KEY })).value || null : sessionStorage.getItem(TOKEN_KEY);
   } catch {
     token = null; /* nothing saved yet */
   }
@@ -197,7 +200,7 @@ export async function saveToken(t: string | null): Promise<void> {
     else sessionStorage.removeItem(TOKEN_KEY);
     return;
   }
-  const s = await secure();
+  const s = (await secureModule()).SecureStoragePlugin;
   try {
     if (t) await s.set({ key: TOKEN_KEY, value: t });
     else await s.remove({ key: TOKEN_KEY });
@@ -213,7 +216,7 @@ export const deviceName = () => "iPhone";
 /** iOS keeps at most 64 pending notifications per app; leave a little room. */
 const MAX_PENDING = 60;
 
-const notifications = () => import("@capacitor/local-notifications").then((m) => m.LocalNotifications);
+const notificationsModule = () => import("@capacitor/local-notifications");
 
 /** A stable 31-bit number for a reminder id (iOS ids are strings, but the plugin wants numbers). */
 export function notificationId(id: string): number {
@@ -233,7 +236,7 @@ export function syncReminders(): Promise<void> {
   if (!isNative) return Promise.resolve();
   syncing ??= (async () => {
     try {
-      const LN = await notifications();
+      const LN = (await notificationsModule()).LocalNotifications;
       let perm = await LN.checkPermissions();
       if (perm.display === "prompt" || perm.display === "prompt-with-rationale") perm = await LN.requestPermissions();
       if (perm.display !== "granted") return;
