@@ -13,16 +13,25 @@ final class ChromeModel: ObservableObject {
     @Published var tab = "calendar"
     @Published var view = "listWeek"
     /// "system", "light" or "dark" (Settings > Appearance).
-    @Published var appearance = "system" {
-        didSet { if appearance != oldValue { applyAppearance() } }
+    /// Kept natively too, so the app opens in the right look before the page loads.
+    @Published var appearance = UserDefaults.standard.string(forKey: "tcal.appearance") ?? "system" {
+        didSet {
+            guard appearance != oldValue else { return }
+            UserDefaults.standard.set(appearance, forKey: "tcal.appearance")
+            applyAppearance()
+        }
     }
     weak var webView: WKWebView?
 
     /// Light or dark for the whole app, the page included (its prefers-color-scheme
     /// follows the window). Set on the windows directly: SwiftUI's
     /// preferredColorScheme doesn't reliably go back to following the phone.
-    private func applyAppearance() {
-        let style: UIUserInterfaceStyle = appearance == "light" ? .light : appearance == "dark" ? .dark : .unspecified
+    var interfaceStyle: UIUserInterfaceStyle {
+        appearance == "light" ? .light : appearance == "dark" ? .dark : .unspecified
+    }
+
+    func applyAppearance() {
+        let style = interfaceStyle
         for scene in UIApplication.shared.connectedScenes {
             (scene as? UIWindowScene)?.windows.forEach { $0.overrideUserInterfaceStyle = style }
         }
@@ -59,6 +68,21 @@ final class ChromeMessages: NSObject, WKScriptMessageHandler {
 /// Capacitor's view controller, with the page connected to the bars.
 final class TCalBridgeViewController: CAPBridgeViewController {
     var chrome: ChromeModel?
+
+    override func viewDidLoad() {
+        // Before the page's first paint, so a saved Dark doesn't flash white.
+        if let chrome { overrideUserInterfaceStyle = chrome.interfaceStyle }
+        super.viewDidLoad()
+        view.backgroundColor = .systemBackground
+        webView?.isOpaque = false
+        webView?.backgroundColor = .systemBackground
+    }
+
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        overrideUserInterfaceStyle = .unspecified
+        chrome?.applyAppearance()
+    }
 
     override func capacitorDidLoad() {
         super.capacitorDidLoad()
