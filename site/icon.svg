@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="96" fill="#1a73e8"/>
+  <rect x="96" y="128" width="320" height="288" rx="32" fill="#fff"/>
+  <rect x="96" y="128" width="320" height="72" rx="32" fill="#d2e3fc"/>
+  <rect x="96" y="168" width="320" height="32" fill="#d2e3fc"/>
+  <rect x="160" y="96" width="32" height="72" rx="16" fill="#fff"/>
+  <rect x="320" y="96" width="32" height="72" rx="16" fill="#fff"/>
+  <text x="256" y="372" font-family="Arial, Helvetica, sans-serif" font-size="150" font-weight="700" text-anchor="middle" fill="#1a73e8">T</text>
+</svg>

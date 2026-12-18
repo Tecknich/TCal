@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0a0b0f">
+<title>TCal: a calendar you host yourself</title>
+<meta name="description" content="A personal calendar you host yourself, with an iPhone app for SideStore and AltStore, and a Claude connector.">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+  :root {
+    --bg: #0a0b0f; --panel: #12141b; --panel-2: #181b24; --line: #262a36;
+    --text: #eef0f6; --muted: #9aa1b2; --blue: #1a73e8; --blue-2: #5b9dff;
+    --radius: 18px;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.55 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Inter, Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--blue-2); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 22px; }
+
+  nav { position: sticky; top: 0; z-index: 10; backdrop-filter: saturate(160%) blur(16px); -webkit-backdrop-filter: saturate(160%) blur(16px); background: rgb(10 11 15 / 0.72); border-bottom: 1px solid rgb(255 255 255 / 0.06); }
+  nav .wrap { display: flex; align-items: center; gap: 22px; height: 58px; }
+  nav .home { display: flex; align-items: center; gap: 10px; color: var(--text); font-weight: 650; letter-spacing: -0.01em; }
+  nav .home img { width: 26px; height: 26px; }
+  nav .links { margin-left: auto; display: flex; gap: 20px; align-items: center; font-size: 15px; }
+  nav .links a { color: var(--muted); }
+  nav .links a:hover { color: var(--text); text-decoration: none; }
+  nav .links a.cta { color: #fff; background: var(--blue); padding: 7px 14px; border-radius: 999px; font-weight: 600; }
+
+  .hero { position: relative; text-align: center; padding: 88px 0 40px; overflow: hidden; }
+  .hero::before { content: ""; position: absolute; inset: -40% -20% auto; height: 640px; background: radial-gradient(closest-side, rgb(26 115 232 / 0.35), transparent 70%); pointer-events: none; }
+  .hero > * { position: relative; }
+  .hero .icon { width: 112px; height: 112px; border-radius: 26px; box-shadow: 0 20px 60px rgb(26 115 232 / 0.45), 0 0 0 1px rgb(255 255 255 / 0.08); }
+  .hero h1 { font-size: clamp(40px, 7vw, 68px); line-height: 1.04; letter-spacing: -0.035em; margin: 26px 0 14px; }
+  .hero h1 span { background: linear-gradient(90deg, #8ab8ff, #fff 60%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .hero p.lead { font-size: clamp(17px, 2.2vw, 20px); color: var(--muted); max-width: 640px; margin: 0 auto 30px; }
+  .buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+  .btn { display: inline-flex; align-items: center; gap: 10px; padding: 13px 20px; border-radius: 14px; font-weight: 600; font-size: 16px; color: var(--text); background: var(--panel-2); border: 1px solid var(--line); cursor: pointer; font-family: inherit; transition: transform 0.12s ease, background 0.12s ease, border-color 0.12s ease; }
+  .btn:hover { text-decoration: none; transform: translateY(-1px); border-color: #3a4152; background: #1d2130; }
+  .btn.primary { background: var(--blue); border-color: var(--blue); color: #fff; }
+  .btn.primary:hover { background: #2a80f0; }
+  .btn svg { width: 20px; height: 20px; flex: none; }
+  .btn small { display: block; font-weight: 500; font-size: 12px; color: var(--muted); line-height: 1.2; }
+  .btn.primary small { color: rgb(255 255 255 / 0.8); }
+  .btn .label { text-align: left; line-height: 1.25; }
+
+  .phones { display: flex; justify-content: safe center; gap: 22px; padding: 30px 0 10px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+  .phones::-webkit-scrollbar { display: none; }
+  .phone { flex: none; width: 220px; margin: 0; scroll-snap-align: center; text-align: center; }
+  .phone .frame { border-radius: 38px; padding: 9px; background: linear-gradient(160deg, #2b2f3a, #14161d); box-shadow: 0 30px 60px rgb(0 0 0 / 0.5), inset 0 0 0 1px rgb(255 255 255 / 0.08); }
+  .phone img { display: block; width: 100%; border-radius: 30px; }
+  .phone figcaption { color: var(--muted); font-size: 14px; margin-top: 12px; }
+  .phone:nth-child(even) { transform: translateY(26px); }
+
+  section { padding: 76px 0; }
+  h2 { font-size: clamp(30px, 4.5vw, 42px); letter-spacing: -0.03em; line-height: 1.1; margin: 0 0 12px; text-align: center; }
+  .sub { color: var(--muted); text-align: center; max-width: 620px; margin: 0 auto 40px; }
+
+  .features { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px; }
+  .card .emoji { font-size: 26px; width: 48px; height: 48px; display: grid; place-items: center; border-radius: 14px; background: var(--panel-2); border: 1px solid var(--line); margin-bottom: 14px; }
+  .card h3 { margin: 0 0 6px; font-size: 18px; letter-spacing: -0.01em; }
+  .card p { margin: 0; color: var(--muted); font-size: 15px; }
+
+  .download { position: relative; background: linear-gradient(180deg, #141a2a, #10121a); border: 1px solid #263048; border-radius: 28px; padding: 46px 28px; text-align: center; overflow: hidden; }
+  .download::before { content: ""; position: absolute; inset: auto -30% -60%; height: 420px; background: radial-gradient(closest-side, rgb(26 115 232 / 0.25), transparent 70%); pointer-events: none; }
+  .download > * { position: relative; }
+  .download .icon { width: 72px; height: 72px; border-radius: 17px; }
+  .download h2 { margin-top: 16px; }
+  .version { display: inline-flex; gap: 8px; align-items: center; color: var(--muted); font-size: 14px; background: rgb(255 255 255 / 0.05); border: 1px solid var(--line); padding: 5px 12px; border-radius: 999px; margin-bottom: 28px; }
+  .version .dot { width: 8px; height: 8px; border-radius: 50%; background: #34c759; box-shadow: 0 0 10px #34c759; }
+  .dl-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px; max-width: 620px; margin: 0 auto; }
+  .dl-grid .btn { justify-content: flex-start; padding: 16px 18px; }
+  .source-url { margin: 26px auto 0; max-width: 620px; display: flex; gap: 8px; align-items: center; background: #0b0d13; border: 1px solid var(--line); border-radius: 12px; padding: 8px 8px 8px 14px; }
+  .source-url code { flex: 1; text-align: left; font: 13px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; color: #c8cfdf; overflow-x: auto; white-space: nowrap; scrollbar-width: none; }
+  .source-url button { flex: none; font: 600 13px/1 inherit; font-family: inherit; color: var(--text); background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; cursor: pointer; }
+  .note { color: var(--muted); font-size: 14px; margin: 22px auto 0; max-width: 600px; }
+
+  .steps { counter-reset: s; display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; margin-top: 18px; }
+  .steps .card { counter-increment: s; }
+  .steps .card::before { content: counter(s); display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--blue); color: #fff; font-weight: 700; font-size: 14px; margin-bottom: 12px; }
+
+  .faq { max-width: 760px; margin: 0 auto; }
+  details { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 0 18px; margin-bottom: 10px; }
+  summary { cursor: pointer; list-style: none; padding: 16px 0; font-weight: 600; display: flex; justify-content: space-between; gap: 12px; }
+  summary::-webkit-details-marker { display: none; }
+  summary::after { content: "+"; color: var(--muted); font-weight: 400; font-size: 20px; line-height: 1; transition: transform 0.15s ease; }
+  details[open] summary::after { transform: rotate(45deg); }
+  details p { margin: 0 0 16px; color: var(--muted); }
+
+  footer { border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; padding: 30px 0 46px; }
+  footer .wrap { display: flex; flex-wrap: wrap; gap: 14px 24px; justify-content: space-between; }
+  footer a { color: var(--muted); }
+
+  .toast { position: fixed; left: 50%; bottom: 28px; transform: translate(-50%, 20px); opacity: 0; background: #fff; color: #111; padding: 10px 16px; border-radius: 999px; font-weight: 600; font-size: 14px; transition: all 0.2s ease; pointer-events: none; }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  @media (max-width: 640px) {
+    nav .links a:not(.cta) { display: none; }
+    .phone { width: 200px; }
+    .phone:nth-child(even) { transform: none; }
+    .phones { justify-content: flex-start; padding-left: 22px; padding-right: 22px; }
+    section { padding: 56px 0; }
+  }
+</style>
+</head>
+<body>
+<nav>
+  <div class="wrap">
+    <a class="home" href="#"><img src="icon.svg" alt=""> TCal</a>
+    <div class="links">
+      <a href="#features">Features</a>
+      <a href="#faq">FAQ</a>
+      <a href="https://github.com/Tecknich/TCal">GitHub</a>
+      <a class="cta" href="#download">Download</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero wrap">
+  <img class="icon" src="icon.svg" alt="TCal icon">
+  <h1><span>Your calendar,</span><br>on your own server.</h1>
+  <p class="lead">TCal is a personal calendar you host yourself. It runs in a browser, as an iPhone app with real reminder notifications, and as a connector that lets Claude plan your week.</p>
+  <div class="buttons">
+    <a class="btn primary" href="#download">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0-5-5m5 5 5-5M5 21h14"/></svg>
+      Get the iPhone app
+    </a>
+    <a class="btn" href="https://github.com/Tecknich/TCal/blob/main/docs/self-hosting.md">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg>
+      Host the server
+    </a>
+  </div>
+</header>
+
+<div class="phones" aria-label="Screenshots">
+  <figure class="phone"><div class="frame"><img src="screens/month.jpg" alt="Month view" loading="lazy"></div><figcaption>Month</figcaption></figure>
+  <figure class="phone"><div class="frame"><img src="screens/week.jpg" alt="Week view" loading="lazy"></div><figcaption>Week</figcaption></figure>
+  <figure class="phone"><div class="frame"><img src="screens/agenda.jpg" alt="Agenda view" loading="lazy"></div><figcaption>Agenda</figcaption></figure>
+  <figure class="phone"><div class="frame"><img src="screens/birthdays.jpg" alt="Birthdays tab" loading="lazy"></div><figcaption>Birthdays</figcaption></figure>
+</div>
+
+<section id="features">
+  <div class="wrap">
+    <h2>Everything a calendar should do</h2>
+    <p class="sub">TCal has no ads, no tracking, and no third-party account. Your events live in one SQLite file on a machine you control.</p>
+    <div class="features">
+      <div class="card"><div class="emoji">📅</div><h3>Month, week, day, agenda</h3><p>Drag events to move them, and use repeating events with "this one, following, or all" edits. You can also search everything.</p></div>
+      <div class="card"><div class="emoji">🔔</div><h3>Real reminders</h3><p>The iPhone app turns your reminders into local notifications, so they arrive even when the app is closed.</p></div>
+      <div class="card"><div class="emoji">🎂</div><h3>Birthdays</h3><p>Birthdays get their own tab with ages and countdowns, and they also show up on the calendar.</p></div>
+      <div class="card"><div class="emoji">✨</div><h3>Works with Claude</h3><p>A built-in MCP server lets Claude read your calendar, find free time and book events for you.</p></div>
+      <div class="card"><div class="emoji">🔐</div><h3>Locked down</h3><p>Sign-in is one password plus passkeys or an authenticator app. Every change is in a history you can undo.</p></div>
+      <div class="card"><div class="emoji">🐳</div><h3>Easy to host</h3><p>You can run it with one <code>docker compose up</code>, or on a Proxmox container. A Cloudflare Tunnel makes it reachable from anywhere.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="download">
+  <div class="wrap">
+    <div class="download">
+      <img class="icon" src="icon.svg" alt="">
+      <h2>Get TCal for iPhone</h2>
+      <div class="version" id="version"><span class="dot"></span><span>Latest release</span></div>
+      <div class="dl-grid">
+        <a class="btn primary" id="add-sidestore" href="#">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
+          <span class="label">Add to SideStore<small>Adds the source, with updates</small></span>
+        </a>
+        <a class="btn" id="add-altstore" href="#">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
+          <span class="label">Add to AltStore<small>Adds the source, with updates</small></span>
+        </a>
+        <button class="btn" id="copy-source" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg>
+          <span class="label">Copy source URL<small>For Feather and other stores</small></span>
+        </button>
+        <a class="btn" id="ipa" href="https://github.com/Tecknich/TCal/releases/latest/download/Calendar.ipa">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0-5-5m5 5 5-5M5 21h14"/></svg>
+          <span class="label">Download .ipa<small id="ipa-size">Unsigned, to sign yourself</small></span>
+        </a>
+      </div>
+      <div class="source-url"><code id="source-url"></code><button type="button" id="copy-source-2">Copy</button></div>
+      <p class="note">The app needs a TCal server to connect to: yours, at an address like <code>https://calendar.example.com</code>. <a href="https://github.com/Tecknich/TCal/blob/main/docs/self-hosting.md">Set one up</a>.</p>
+    </div>
+
+    <div class="steps">
+      <div class="card"><h3>Add the source</h3><p>Tap <b>Add to SideStore</b> on your iPhone, or paste the source URL under Sources.</p></div>
+      <div class="card"><h3>Install Calendar</h3><p>Open the TCal source and install <b>Calendar</b>. SideStore signs it with your Apple ID.</p></div>
+      <div class="card"><h3>Connect</h3><p>Enter your server's address, sign in, and allow notifications for your reminders.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="faq">
+  <div class="wrap">
+    <h2>FAQ</h2>
+    <p class="sub">Common questions about the iPhone app.</p>
+    <div class="faq">
+      <details><summary>Do I need my own server?</summary><p>Yes. The app is a client for a TCal server, and there's no hosted service. The server runs anywhere Docker does, including a Raspberry Pi. The <a href="https://github.com/Tecknich/TCal/blob/main/docs/self-hosting.md">self-hosting guide</a> takes about ten minutes.</p></details>
+      <details><summary>Why isn't it on the App Store?</summary><p>TCal is a personal project you host yourself. Sideloading with SideStore or AltStore works with a free Apple ID.</p></details>
+      <details><summary>Does it keep working after 7 days?</summary><p>Apps signed with a free Apple ID expire after 7 days. SideStore and AltStore refresh them for you in the background. If a refresh is missed, open SideStore and tap Refresh. Your sign-in and data aren't affected.</p></details>
+      <details><summary>How do reminders work without push?</summary><p>Each time you open the app, come back to it, or change something, it fetches your next reminders and schedules up to 60 of them as local notifications on the phone. A reminder added from elsewhere while the app hasn't been opened for a long time can be missed, so open it now and then.</p></details>
+      <details><summary>Can I sign in with a passkey in the app?</summary><p>Not inside the app, because passkeys belong to your server's web address. Use your authenticator code or a recovery code instead. Passkeys keep working in the browser.</p></details>
+      <details><summary>Is my data sent anywhere?</summary><p>No. The app talks only to the server address you enter. Its sign-in is a device token kept in the iOS Keychain, and you can revoke it from Settings on the web.</p></details>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span>TCal is free software under the GPL-3.0 license.</span>
+    <span><a href="https://github.com/Tecknich/TCal">GitHub</a> · <a href="https://github.com/Tecknich/TCal/releases">Releases</a> · <a href="https://github.com/Tecknich/TCal/blob/main/docs/iphone-app.md">iPhone app docs</a></span>
+  </div>
+</footer>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+  const SOURCE = "https://raw.githubusercontent.com/Tecknich/TCal/main/sidestore/source.json";
+  const enc = encodeURIComponent(SOURCE);
+  document.getElementById("add-sidestore").href = `sidestore://source?url=${enc}`;
+  document.getElementById("add-altstore").href = `altstore://source?url=${enc}`;
+  document.getElementById("source-url").textContent = SOURCE;
+
+  const toast = (text) => {
+    const t = document.getElementById("toast");
+    t.textContent = text;
+    t.classList.add("show");
+    clearTimeout(t._h);
+    t._h = setTimeout(() => t.classList.remove("show"), 1800);
+  };
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(SOURCE);
+      toast("Source URL copied");
+    } catch {
+      prompt("Copy the source URL:", SOURCE);
+    }
+  };
+  document.getElementById("copy-source").addEventListener("click", copy);
+  document.getElementById("copy-source-2").addEventListener("click", copy);
+
+  // Show the latest version from the source itself.
+  fetch(SOURCE, { cache: "no-store" })
+    .then((r) => r.json())
+    .then((s) => {
+      const v = s.apps?.[0]?.versions?.[0];
+      if (!v) return;
+      const date = new Date(v.date).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+      document.querySelector("#version span:last-child").textContent = `Version ${v.version} · ${date} · iOS ${v.minOSVersion}+`;
+      document.getElementById("ipa").href = v.downloadURL;
+      document.getElementById("ipa-size").textContent = `Unsigned · ${(v.size / 1048576).toFixed(1)} MB`;
+    })
+    .catch(() => {});
+</script>
+</body>
+</html>
