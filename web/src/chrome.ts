@@ -94,6 +94,7 @@ export function applyIosLayout(on: boolean) {
   if (!vv) return;
   const fit = () => {
     root.style.setProperty("--vvh", `${Math.round(vv.height)}px`);
+    root.classList.toggle("keyboard", vv.height < window.innerHeight - 120);
     if (window.scrollY || window.scrollX) window.scrollTo(0, 0);
   };
   vv.addEventListener("resize", fit);

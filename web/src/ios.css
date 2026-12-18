@@ -235,3 +235,13 @@ html.ios .modal input[type="datetime-local"], html.ios .modal input[type="date"]
 /* File picker as an iOS button */
 html.ios input[type="file"] { font-size: 15px; color: var(--muted); max-width: 100%; }
 html.ios input[type="file"]::file-selector-button { border: 0; background: var(--soft); color: var(--accent); font: inherit; font-weight: 600; padding: 0.5rem 1rem; border-radius: 999px; margin-right: 0.75rem; }
+/* Sheets: lighter than the page in dark mode, fields fade out above the buttons,
+   and no home-indicator gap while the keyboard is up. */
+html.ios { --sheet: var(--grouped); --sheet-cell: var(--cell); }
+@media (prefers-color-scheme: dark) { html.ios { --sheet: #1c1c1e; --sheet-cell: #2c2c2e; } }
+html.ios .modal { background: var(--sheet); }
+html.ios .modal .title-input, html.ios .modal .repeat, html.ios .modal .chips li { background: var(--sheet-cell) !important; }
+html.ios .modal-body { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 18px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 18px), transparent); padding-bottom: 1.5rem; }
+html.ios .modal-body input, html.ios .modal-body textarea, html.ios .modal-body select { scroll-margin: 24px 0; }
+html.ios.keyboard .modal { padding-bottom: 0; }
+html.ios.keyboard .modal-foot { padding-bottom: 0.6rem; }
