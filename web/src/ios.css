@@ -217,3 +217,20 @@ html.ios .fc .day-head small { font-size: 11px; }
 html.ios .fc .day-head b { font-size: 17px; font-weight: 500; color: var(--fg); width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; }
 html.ios .fc .fc-day-today .day-head b { background: var(--today); color: #fff; font-weight: 700; }
 html.ios .fc .fc-col-header-cell { text-transform: none; }
+
+/* A frosted strip behind the status bar, so scrolled content doesn't run under the clock. */
+html.ios body::before {
+  content: ""; position: fixed; top: 0; left: 0; right: 0; height: env(safe-area-inset-top); z-index: 25; pointer-events: none;
+  background: color-mix(in srgb, var(--bg) 75%, transparent); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+}
+html.ios body:has(.tab-birthdays, .tab-settings)::before { background: color-mix(in srgb, var(--grouped) 75%, transparent); }
+/* Sheets stay below the status bar, also while the keyboard is up. */
+html.ios .overlay { padding-top: calc(env(safe-area-inset-top) + 10px); }
+html.ios .modal { max-height: calc(100vh - env(safe-area-inset-top) - 10px); max-height: calc(100dvh - env(safe-area-inset-top) - 10px); }
+html.ios .fc .fc-timeGridWeek-view .fc-event-time { display: none; }
+/* Start and end fields one above the other: side by side they don't fit. */
+html.ios .modal .row.wrap > label.grow { flex: 1 1 100%; }
+html.ios .modal input[type="datetime-local"], html.ios .modal input[type="date"] { -webkit-appearance: none; appearance: none; text-align: left; }
+/* File picker as an iOS button */
+html.ios input[type="file"] { font-size: 15px; color: var(--muted); max-width: 100%; }
+html.ios input[type="file"]::file-selector-button { border: 0; background: var(--soft); color: var(--accent); font: inherit; font-weight: 600; padding: 0.5rem 1rem; border-radius: 999px; margin-right: 0.75rem; }

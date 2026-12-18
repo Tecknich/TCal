@@ -405,8 +405,9 @@ export function CalendarPage(props: Props) {
             forceEventDuration
             dayMaxEvents
             navLinks
-            eventTimeFormat={{ hour: "2-digit", minute: "2-digit", hour12: false }}
-            slotLabelFormat={{ hour: "2-digit", minute: "2-digit", hour12: false }}
+            // The iPhone app follows the phone's 12/24-hour setting, like its date and time pickers.
+            eventTimeFormat={native ? { hour: "numeric", minute: "2-digit" } : { hour: "2-digit", minute: "2-digit", hour12: false }}
+            slotLabelFormat={native ? { hour: "numeric" } : { hour: "2-digit", minute: "2-digit", hour12: false }}
             scrollTime="07:30:00"
             longPressDelay={350}
             eventSources={[eventSource]}

@@ -45,16 +45,13 @@ final class ChromeMessages: NSObject, WKScriptMessageHandler {
 final class TCalBridgeViewController: CAPBridgeViewController {
     var chrome: ChromeModel?
 
-    override func webViewConfiguration(for instanceConfiguration: InstanceConfiguration) -> WKWebViewConfiguration {
-        let config = super.webViewConfiguration(for: instanceConfiguration)
-        if let chrome {
-            config.userContentController.add(ChromeMessages(model: chrome), name: "tcalChrome")
-        }
-        return config
-    }
-
     override func capacitorDidLoad() {
         super.capacitorDidLoad()
+        // Here, not in webViewConfiguration(for:): Capacitor swaps in its own
+        // content controller after that, which would drop the handler.
+        if let chrome {
+            webView?.configuration.userContentController.add(ChromeMessages(model: chrome), name: "tcalChrome")
+        }
         chrome?.webView = webView
         // The page scrolls itself; the outer scroll view shouldn't bounce or shift for the bars.
         webView?.scrollView.bounces = false
@@ -86,6 +83,8 @@ private let views: [(id: String, label: String, icon: String)] = [
 struct GlassChrome: View {
     @ObservedObject var model: ChromeModel
     @Namespace private var selection
+    /// The bars step aside while the keyboard is up.
+    @State private var keyboard = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -99,6 +98,11 @@ struct GlassChrome: View {
         }
         .padding(.horizontal, 16)
         .ignoresSafeArea(.keyboard)
+        .opacity(keyboard ? 0 : 1)
+        .allowsHitTesting(!keyboard)
+        .animation(.easeOut(duration: 0.2), value: keyboard)
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboard = true }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboard = false }
     }
 
     // Today on the left; view, search and calendars on the right.
@@ -199,6 +203,7 @@ struct GlassChrome: View {
                 Image(systemName: t.icon)
                     .font(.system(size: 20, weight: .medium))
                     .symbolVariant(on ? .fill : .none)
+                    .frame(height: 24)
                 Text(t.label).font(.system(size: 10, weight: .semibold))
             }
             .foregroundStyle(on ? Color.accentColor : Color.primary)
