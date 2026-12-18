@@ -83,6 +83,28 @@ export function chromeAction(a: ChromeAction) {
 
 /** Marks the page for the iPhone layout (styles in ios.css). Call once at start. */
 export function applyIosLayout(on: boolean) {
-  document.documentElement.classList.toggle("ios", on);
-  if (on) document.documentElement.classList.toggle("native-chrome", hasNativeChrome());
+  const root = document.documentElement;
+  root.classList.toggle("ios", on);
+  if (!on) return;
+  root.classList.toggle("native-chrome", hasNativeChrome());
+  // With the keyboard up, WebKit scrolls the whole page to show the focused
+  // field, which slides sheets under the status bar. Keep the page still and
+  // size sheets to the visible area above the keyboard instead (--vvh).
+  const vv = window.visualViewport;
+  if (!vv) return;
+  const fit = () => {
+    root.style.setProperty("--vvh", `${Math.round(vv.height)}px`);
+    if (window.scrollY || window.scrollX) window.scrollTo(0, 0);
+  };
+  vv.addEventListener("resize", fit);
+  vv.addEventListener("scroll", fit);
+  window.addEventListener("scroll", fit);
+  document.addEventListener("focusin", (e) => {
+    fit();
+    setTimeout(() => {
+      fit();
+      (e.target as HTMLElement | null)?.scrollIntoView?.({ block: "nearest" });
+    }, 350);
+  });
+  fit();
 }

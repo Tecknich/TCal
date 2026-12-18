@@ -55,6 +55,7 @@ final class TCalBridgeViewController: CAPBridgeViewController {
         chrome?.webView = webView
         // The page scrolls itself; the outer scroll view shouldn't bounce or shift for the bars.
         webView?.scrollView.bounces = false
+        webView?.scrollView.isScrollEnabled = false
         webView?.scrollView.contentInsetAdjustmentBehavior = .never
     }
 }
@@ -87,20 +88,22 @@ struct GlassChrome: View {
     @State private var keyboard = false
 
     var body: some View {
+        // The bars stay in place and only fade, so a tap right after a sheet
+        // closes or a tab changes lands on them rather than on the page below.
+        let shown = model.visible && !keyboard
         VStack(spacing: 0) {
-            if model.visible && model.tab == "calendar" {
-                topBar.transition(.move(edge: .top).combined(with: .opacity))
-            }
+            topBar
+                .opacity(shown && model.tab == "calendar" ? 1 : 0)
+                .allowsHitTesting(shown && model.tab == "calendar")
             Spacer(minLength: 0)
-            if model.visible {
-                bottomBar.transition(.move(edge: .bottom).combined(with: .opacity))
-            }
+            bottomBar
+                .opacity(shown ? 1 : 0)
+                .allowsHitTesting(shown)
         }
         .padding(.horizontal, 16)
         .ignoresSafeArea(.keyboard)
-        .opacity(keyboard ? 0 : 1)
-        .allowsHitTesting(!keyboard)
-        .animation(.easeOut(duration: 0.2), value: keyboard)
+        .animation(.easeOut(duration: 0.15), value: shown)
+        .animation(.easeOut(duration: 0.15), value: model.tab)
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboard = true }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboard = false }
     }
