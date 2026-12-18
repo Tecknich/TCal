@@ -6,6 +6,8 @@ with undo, and an MCP endpoint so Claude can read and change it. One owner,
 one password (plus passkeys or an authenticator app), no third-party
 accounts. Data is one SQLite file on your machine.
 
+**iPhone app:** add the SideStore/AltStore source from the [download page](https://tecknich.github.io/TCal/).
+
 ## Run it
 
 ```sh

@@ -51,7 +51,9 @@ pushed, or by hand under Actions > ios > Run workflow. It attaches
 SideStore/AltStore source. This only works while the repository is public,
 because SideStore downloads without signing in to GitHub.
 
-Add the source in SideStore once, under **Sources > +**:
+The [download page](https://tecknich.github.io/TCal/) (`site/`, published by
+the **pages** workflow) has one-tap buttons for this. Or add the source in
+SideStore once, under **Sources > +**:
 
 ```
 https://raw.githubusercontent.com/Tecknich/TCal/main/sidestore/source.json
