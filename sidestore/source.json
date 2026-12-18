@@ -20,7 +20,17 @@
         "entitlements": [],
         "privacy": {}
       },
-      "versions": []
+      "versions": [
+        {
+          "version": "1.0.0",
+          "buildVersion": "1",
+          "date": "2026-12-18T03:09:26.191Z",
+          "localizedDescription": "Calendar 1.0.0",
+          "downloadURL": "https://github.com/Tecknich/TCal/releases/download/v1.0.0/Calendar.ipa",
+          "size": 1341875,
+          "minOSVersion": "16.0"
+        }
+      ]
     }
   ],
   "news": []
